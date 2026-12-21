@@ -54,19 +54,21 @@ tailwind.config = { darkMode: 'class', theme: { extend: { colors: { sour: {
         <p class="text-xs text-gray-600 dark:text-gray-400 font-medium">智慧路徑規劃、日曆與地圖助理</p>
       </div>
     </div>
-    <div class="bg-white/60 dark:bg-black/25 backdrop-blur-sm p-4 rounded-xl mb-6 text-sm leading-relaxed border border-white/40 dark:border-gray-700/50">
-      <p class="font-semibold text-[#A09ABC] dark:text-purple-300 mb-1 flex items-center gap-2"><i class="fa-solid fa-lemon text-[#F4D068]"></i> 智慧導航與行程助理</p>
-      <p class="text-gray-600 dark:text-gray-300 text-xs">只要在對話中提到<strong>出發地</strong>與<strong>目的地</strong>，我會自動分析最順利路徑、推薦選項，並產生一鍵導航與日曆卡片！</p>
-    </div>
     <div class="mb-5">
       <div class="flex items-center justify-between mb-2">
         <h3 class="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">聊天室</h3>
         <button class="newRoomBtn bg-[#F4D068] hover:bg-[#E5C055] text-gray-900 font-semibold py-1 px-2.5 rounded-lg text-xs transition shadow-sm"><i class="fa-solid fa-plus mr-1"></i>新聊天室</button>
       </div>
-      <div class="roomList space-y-1.5 max-h-56 overflow-y-auto chat-scroll pr-1"></div>
+      <div class="roomList space-y-1.5 max-h-[55vh] overflow-y-auto chat-scroll pr-1"></div>
     </div>
-    <div class="space-y-4">
-      <h3 class="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">偏好與快捷工具</h3>
+  </div>
+  <details class="mt-4 border-t border-gray-300/40 dark:border-gray-700 pt-3 group">
+    <summary class="flex items-center gap-2 text-sm font-semibold text-gray-600 dark:text-gray-300 cursor-pointer select-none list-none [&::-webkit-details-marker]:hidden py-1">
+      <i class="fa-solid fa-gear text-[#A09ABC]"></i> 設定
+      <i class="fa-solid fa-chevron-down text-[10px] ml-auto transition-transform group-open:rotate-180"></i>
+    </summary>
+    <div class="pt-3 space-y-4">
+      <div class="space-y-4">
       <div class="grid grid-cols-2 gap-2">
         <a href="https://calendar.google.com" target="_blank" rel="noopener" class="flex items-center justify-center gap-1.5 bg-[#F4D068] hover:bg-[#E5C055] text-gray-900 font-semibold py-2 px-2.5 rounded-lg text-xs transition shadow-sm"><i class="fa-regular fa-calendar-days"></i> Google 日曆</a>
         <a href="https://www.google.com/maps" target="_blank" rel="noopener" class="flex items-center justify-center gap-1.5 bg-white/80 dark:bg-gray-800 hover:bg-white dark:hover:bg-gray-700 text-gray-800 dark:text-gray-200 font-semibold py-2 px-2.5 rounded-lg text-xs transition shadow-sm border border-[#A09ABC]/30"><i class="fa-solid fa-map-location-dot text-[#A09ABC]"></i> Google 地圖</a>
@@ -94,10 +96,9 @@ tailwind.config = { darkMode: 'class', theme: { extend: { colors: { sour: {
         <button class="clearEventsBtn bg-white/60 dark:bg-black/30 hover:bg-white dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 font-semibold py-2 px-2 rounded-lg text-xs transition border border-[#A09ABC]/30"><i class="fa-solid fa-calendar-xmark mr-1"></i>清除已存行程</button>
       </div>
     </div>
-  </div>
-  <div class="text-center border-t border-gray-300/40 dark:border-gray-700 pt-3">
-    <p class="text-[11px] text-gray-500 dark:text-gray-400">Chat Sour 自動辨識起訖點與推薦路線。實際路線與時間以 Google 地圖為準。</p>
-  </div>
+      <p class="text-[11px] text-gray-500 dark:text-gray-400 text-center">Chat Sour 自動辨識起訖點與推薦路線。實際路線與時間以 Google 地圖為準。</p>
+    </div>
+  </details>
 </aside>
 
 <main class="flex-1 flex flex-col h-full bg-[#F7F5FA] dark:bg-[#181622] relative overflow-hidden">
@@ -111,17 +112,12 @@ tailwind.config = { darkMode: 'class', theme: { extend: { colors: { sour: {
         <p class="text-[11px] text-gray-500 dark:text-gray-400 truncate max-w-[55vw]"><span id="currentRoomTitle">智慧導航、行程與日曆助理</span></p>
       </div>
     </div>
-    <div class="flex items-center gap-1.5 md:hidden">
-      <a href="https://www.google.com/maps" target="_blank" rel="noopener" aria-label="開啟 Google 地圖" class="p-2 text-gray-600 dark:text-gray-300 rounded-full"><i class="fa-solid fa-map-location-dot text-sm"></i></a>
-      <a href="https://calendar.google.com" target="_blank" rel="noopener" aria-label="開啟 Google 日曆" class="p-2 text-gray-600 dark:text-gray-300 rounded-full"><i class="fa-regular fa-calendar-days text-sm"></i></a>
-      <button id="mobileThemeToggle" aria-label="切換主題" class="p-2 text-gray-600 dark:text-gray-300 rounded-full"><i class="fa-solid fa-moon" id="mobileThemeIcon"></i></button>
-      <button id="openMenuBtn" aria-label="選單設定" class="p-2 text-gray-600 dark:text-gray-300 rounded-full"><i class="fa-solid fa-sliders"></i></button>
-    </div>
+    <button id="openMenuBtn" aria-label="聊天室與設定" class="md:hidden p-2 text-gray-600 dark:text-gray-300 rounded-full"><i class="fa-solid fa-gear"></i></button>
   </header>
 
   <div class="bg-[#A09ABC]/10 dark:bg-purple-900/20 text-[#A09ABC] dark:text-purple-300 px-4 py-1.5 text-xs text-center border-b border-[#A09ABC]/10 flex items-center justify-center gap-2">
     <span class="w-2 h-2 rounded-full bg-green-500 inline-block" id="statusDot"></span>
-    <span id="statusText">系統就緒（自動偵測出發地、目的地與最順利路徑）</span>
+    <span id="statusText">系統就緒</span>
   </div>
 
   <div id="chatContainer" class="flex-1 overflow-y-auto p-4 md:p-6 space-y-4 chat-scroll">
@@ -131,7 +127,7 @@ tailwind.config = { darkMode: 'class', theme: { extend: { colors: { sour: {
       </div>
       <div class="group relative max-w-[85%] md:max-w-[75%] bg-white dark:bg-[#242034] p-3.5 rounded-2xl rounded-tl-none shadow-sm border border-gray-100 dark:border-gray-700/50">
         <div class="font-bold text-xs text-[#A09ABC] dark:text-purple-300 mb-1">Sour</div>
-        <div class="message-content leading-relaxed text-gray-800 dark:text-gray-200">哈囉！請告訴我您的<strong>出發地</strong>與<strong>目的地</strong>（有想順路停靠的點、或出發日期時間也可以一起說喔！），我會分析<strong>最順利的路徑</strong>、提供<strong>交通與順路推薦選項</strong>，並產生一鍵開啟 Google 地圖導航的專屬卡片！</div>
+        <div class="message-content leading-relaxed text-gray-800 dark:text-gray-200">哈囉！告訴我<strong>出發地</strong>和<strong>目的地</strong>，我幫你排路線；也可以傳行事曆截圖給我看喔！</div>
       </div>
     </div>
   </div>
@@ -169,7 +165,7 @@ tailwind.config = { darkMode: 'class', theme: { extend: { colors: { sour: {
 <div id="mobileMenuModal" class="fixed inset-0 bg-black/50 z-50 hidden flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true">
   <div class="bg-white dark:bg-[#242034] w-full max-w-md rounded-t-2xl sm:rounded-2xl p-5 space-y-4 max-h-[92dvh] overflow-y-auto chat-scroll">
     <div class="flex items-center justify-between border-b pb-3 border-gray-200 dark:border-gray-700">
-      <h3 class="font-bold text-gray-800 dark:text-white">系統設定與快捷工具</h3>
+      <h3 class="font-bold text-gray-800 dark:text-white">聊天室與設定</h3>
       <button id="closeMenuBtn" aria-label="關閉" class="text-gray-400"><i class="fa-solid fa-xmark text-lg"></i></button>
     </div>
     <div>
@@ -425,15 +421,42 @@ function deleteRoomFromList(rooms, currentId, deleteId) {
 function sortedRooms(rooms) {
   return (rooms || []).slice().sort((a, b) => b.updatedAt - a.updatedAt);
 }
+// OCR 文字清理：去掉明顯亂碼行與過短雜訊，避免 AI 被雜訊帶偏
+function cleanOcrText(text) {
+  const lines = String(text || '').split(/\r?\n/);
+  const kept = [];
+  for (const raw of lines) {
+    const line = raw.replace(/[ \t]+/g, ' ').trim();
+    if (!line) continue;
+    const meaningful = (line.match(/[\u4e00-\u9fffA-Za-z0-9]/g) || []).length;
+    if (!meaningful) continue;                                   // 純符號行
+    if (meaningful / line.length < 0.4) continue;                // 符號佔多數的亂碼行
+    if (line.length <= 2 && !/[\u4e00-\u9fff]/.test(line) && !/\d/.test(line)) continue; // 過短雜訊
+    if (/^(.)\1{4,}$/.test(line.replace(/\s/g, ''))) continue;   // 同一字元重複的雜訊
+    if (kept.length && kept[kept.length - 1] === line) continue; // 連續重複行
+    kept.push(line);
+  }
+  return kept.join('\n').trim();
+}
+// 圖片回覆規則（只給 AI 看，畫面不呈現）：避免 AI 離題編造
+const IMAGE_REPLY_RULES = '[圖片回覆規則]\n' +
+  '1. 先依上面辨識到的圖片內容回答使用者的問題；引用圖片裡的行程、時間、地點時，只講辨識到的，不要補不存在的活動。\n' +
+  '2. 使用者沒有問路線或交通，就不要自己規劃路線、不要推薦景點、不要假設使用者在哪個城市，也不要附路線 json。\n' +
+  '3. 辨識內容不清楚或不足以回答時，直接說看不清楚、請使用者補充說明，不要編造行程、地點或時間。\n' +
+  '4. 使用者只傳圖片、沒有打字時，先整理圖片裡的行程重點，最後問使用者想怎麼安排，不要直接給路線規劃。';
 // 組裝送給 AI 的內容：畫面只顯示使用者打的字與圖片，附件/圖片辨識文字只進這裡，不呈現
 function buildAiText(displayText, att) {
   const base = String(displayText || '').trim();
   if (!att) return base;
   if (att.kind === 'text') return (base + '\n\n[附件 ' + att.name + ' 內容]\n' + String(att.content || '').slice(0, 4000)).trim();
   if (att.kind === 'image') {
-    const head = base || '請看這張圖片，幫我依圖片內容規劃。';
-    if (att.ocrOk && att.ocrText) return head + '\n\n[使用者上傳的圖片內容（系統辨識，可能有誤，請依此判斷）]\n' + String(att.ocrText).slice(0, 4000);
-    return head + '\n[使用者上傳了一張圖片，但無法辨識內容，請依使用者的文字說明為準；若沒有文字說明，請禮貌詢問圖片想表達什麼]';
+    const head = base || '我傳了一張圖片，請先整理圖片裡的行程重點，最後問我想怎麼安排。';
+    const ocr = att.ocrOk ? cleanOcrText(att.ocrText) : '';
+    if (ocr) {
+      return head + '\n\n[使用者上傳的圖片內容（系統辨識，可能有誤）]\n' + ocr.slice(0, 4000) +
+        '\n\n' + IMAGE_REPLY_RULES;
+    }
+    return head + '\n[使用者上傳了一張圖片，但無法辨識內容。請直接說看不清楚並請使用者補充說明，不要編造圖片裡的行程、地點或時間，也不要自己規劃路線。]';
   }
   return (base + '\n[附加檔案: ' + att.name + '（Sour 目前無法辨識此檔案內容，請依我的文字說明為準）]').trim();
 }
@@ -740,7 +763,6 @@ function appendUserMessage(text, recordIndex, image) {
   editBtn.innerHTML = '<i class="fa-solid fa-pen text-[10px]"></i> 修改';
   editBtn.addEventListener('click', () => editUserMessage(div, text));
   bar.appendChild(editBtn);
-  if (text) bar.appendChild(makeCopyButton(text));
   $('chatContainer').appendChild(div);
   scrollToBottom(true);
   return div;
@@ -852,13 +874,17 @@ function renderBotInto(div, cleanMarkdown, routeInfo, conflicts) {
   }
   const bar = document.createElement('div');
   bar.className = 'mt-2 pt-1 border-t border-gray-100 dark:border-gray-700/40 flex items-center justify-end gap-2 text-xs text-gray-400';
+  // 只留一個複製按鈕：有行程卡片複製給群組，一般回覆複製內容
   if (routeInfo) bar.appendChild(makeCopyButton(buildGroupCopyText(cleanMarkdown, routeInfo), '複製給群組'));
-  bar.appendChild(makeCopyButton(cleanMarkdown, '複製建議'));
+  else bar.appendChild(makeCopyButton(cleanMarkdown, '複製'));
   bubble.appendChild(bar);
   scrollToBottom();
 }
-function updateBotMessage(div, rawReply, userQuery) {
-  const { cleanMarkdown, routeInfo } = parseRouteData(rawReply, userQuery);
+function updateBotMessage(div, rawReply, userQuery, opts) {
+  // userQuery 只傳使用者打的字（不含 OCR），避免拿圖片文字亂猜路線
+  let { cleanMarkdown, routeInfo } = parseRouteData(rawReply, userQuery);
+  // 附了圖片但沒問路線/交通：不出導航卡片，避免離題規劃
+  if (opts && opts.image && !ROUTE_KEYWORDS.test(String(userQuery || ''))) routeInfo = null;
   const conflicts = routeInfo ? saveEvent(routeInfo) : [];
   renderBotInto(div, cleanMarkdown, routeInfo, conflicts);
   return { clean: cleanMarkdown, routeInfo, conflicts };
@@ -870,14 +896,17 @@ function restoreChat() {
 
 function systemInstruction() {
 const now = new Date().toISOString();
-return '[系統指令：請以「Sour」（理性、貼心、擅長規劃最順利路徑的檸檬助理）的口吻回覆，強制使用回答。現在時間是 ' + now + '（台灣時間請自行換算）。\n' +
-'如果使用者在問路線／行程，請在回覆中：\n' +
+return '[系統指令：請以「Sour」（理性、貼心、擅長規劃最順利路徑的檸檬助理）的口吻回覆，強制使用「' + currentLanguage + '」回答。現在時間是 ' + now + '（台灣時間請自行換算）。\n' +
+'先判斷使用者這句話在問什麼，問什麼答什麼，不要自己延伸：\n' +
+'- 如果對話裡有使用者上傳圖片的辨識內容（例如行事曆、練球表截圖），先依辨識內容回答；使用者問某天／某個日期，就整理圖片裡那天的行程。只講辨識到的內容，不要補不存在的活動、時間或地點；看不清楚就直接說看不清楚並請使用者補充，不要編造。\n' +
+'- 使用者沒有問路線或交通（例如只是傳圖片、問某天有什麼行程、閒聊），就不要規劃路線、不要推薦景點、不要假設使用者在哪個城市，也不要附 json。只傳圖片沒打字時，先整理圖片裡的行程重點，最後問使用者想怎麼安排。\n' +
+'只有使用者明確在問路線／交通／怎麼去時，才在回覆中：\n' +
 '1. 明確指出「出發地」、「目的地」與順路停靠點，地點名稱盡量補上城市或行政區，避免模糊。\n' +
 '2. 分析「最順利的路徑」順序與交通建議，不要編造精確到分鐘的時間，用「約」表示。\n' +
 '3. 提供 2~3 個具體的「推薦選項」。\n' +
 '4. 最後務必附上一段 ```json 區塊（前端會解析為導航卡片），格式嚴格如下，mode 只能用 transit/driving/walking/bicycling，start_time/end_time 用 ISO 8601 含時區（例如 2026-12-25T14:00:00+08:00），使用者沒講日期時間就填 null：\n' +
 '```json\n{\n "origin": "出發地名稱（未提及填 目前位置）",\n "destination": "最終目的地名稱",\n "waypoints": ["中途停靠點1"],\n "best_route_summary": "出發地 ➔ 中途點 ➔ 目的地",\n "recommended_mode": "transit",\n "start_time": null,\n "end_time": null,\n "options": [\n {"title": "推薦方案1名稱", "mode": "transit", "desc": "簡短優勢說明", "waypoints": ["中途停靠點1"]},\n {"title": "推薦方案2名稱", "mode": "driving", "desc": "簡短優勢說明", "waypoints": []}\n]\n}\n```\n' +
-'如果使用者只是在閒聊、沒有路線需求，就正常回覆，不要附 json。]';
+'沒有明確路線需求時就正常回覆，不要附 json，也不要主動給路線或景點推薦。]';
 }
 
 async function sendMessage(text, opts) {
@@ -894,7 +923,7 @@ const payload = messageHistory.map((m, i) =>
 (i === messageHistory.length - 1 && m.role === 'user')
 ? { role: 'user', content: systemInstruction() + '\n\n使用者需求：' + m.content}
 : m);
-updateStatus('Sour 正在定位起訖點並計算最順利路徑...', 'thinking');
+updateStatus('Sour 思考中...', 'thinking');
 const botDiv = appendBotThinking();
 const controller = new AbortController();
 const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
@@ -908,7 +937,7 @@ signal: controller.signal
 if (!res.ok) throw new Error('API error ' + res.status);
 const data = await res.json();
 const reply = data.content || '已收到您的需求。';
-const result = updateBotMessage(botDiv, reply, opts.aiText || text);
+const result = updateBotMessage(botDiv, reply, text, opts);
 chatRecords.push({ role: 'assistant', text: result.clean, routeInfo: result.routeInfo, conflicts: result.conflicts }); saveChat();
 messageHistory.push({ role: 'assistant', content: result.clean}); // 只存乾淨文字
 updateStatus('系統就緒', 'ready');
@@ -1010,6 +1039,52 @@ setAttachmentSpinner(false);
 }
 if (isText) file.text().then(t => { if (mySeq === attachmentSeq) attachedText = t; });
 }
+// OCR 前處理：放大到合適寬度＋灰階＋提高對比，截圖小字比較好認
+function prepareOcrImage(file) {
+  return new Promise(resolve => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const targetW = 2000;
+        const scale = Math.min(3, Math.max(1, targetW / img.naturalWidth));
+        const w = Math.round(img.naturalWidth * scale);
+        const h = Math.round(img.naturalHeight * scale);
+        const canvas = document.createElement('canvas');
+        canvas.width = w; canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, h);
+        ctx.imageSmoothingEnabled = true;
+        ctx.drawImage(img, 0, 0, w, h);
+        const data = ctx.getImageData(0, 0, w, h);
+        const px = data.data;
+        for (let i = 0; i < px.length; i += 4) {
+          let gray = 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
+          gray = Math.max(0, Math.min(255, (gray - 128) * 1.4 + 128)); // 拉高對比
+          px[i] = px[i + 1] = px[i + 2] = gray;
+        }
+        ctx.putImageData(data, 0, 0);
+        URL.revokeObjectURL(url);
+        resolve(canvas);
+      } catch (e) { resolve(file); }
+    };
+    img.onerror = () => resolve(file);
+    img.src = url;
+  });
+}
+async function ocrRecognize(image) {
+  // psm 11（sparse text）適合行事曆／截圖這種文字散佈在各區塊的圖
+  if (Tesseract.createWorker) {
+    const worker = await Tesseract.createWorker('chi_tra+eng');
+    try {
+      await worker.setParameters({ tessedit_pageseg_mode: '11', preserve_interword_spaces: '1' });
+      const { data } = await worker.recognize(image);
+      return data;
+    } finally { try { await worker.terminate(); } catch (e) {} }
+  }
+  const { data } = await Tesseract.recognize(image, 'chi_tra+eng');
+  return data;
+}
 function runOcr(file, seq) {
 // 辨識文字只默默附給 AI，畫面不呈現；失敗也不跳錯誤，圖片照樣送出
 if (!window.Tesseract) {
@@ -1018,9 +1093,11 @@ setAttachmentSpinner(false);
 return Promise.resolve();
 }
 attachedOcrState = 'pending';
-return Tesseract.recognize(file, 'chi_tra+eng').then(({ data }) => {
+return prepareOcrImage(file)
+.then(image => ocrRecognize(image))
+.then(data => {
 if (seq !== attachmentSeq) return;
-const text = (data && data.text || '').trim();
+const text = cleanOcrText(data && data.text || '');
 attachedOcrText = text || null;
 attachedOcrState = text ? 'done' : 'failed';
 setAttachmentSpinner(false);
@@ -1111,7 +1188,7 @@ function applyTheme(dark) {
 document.documentElement.classList.toggle('dark', dark);
 localStorage.setItem('sour-theme', dark? 'dark': 'light');
 $('themeIcon').className = 'fa-solid ' + (dark? 'fa-sun': 'fa-moon') + ' text-[#A09ABC]';
-$('mobileThemeIcon').className = 'fa-solid ' + (dark? 'fa-sun text-yellow-400': 'fa-moon');
+const mti = $('mobileThemeIcon'); if (mti) mti.className = 'fa-solid ' + (dark? 'fa-sun text-yellow-400': 'fa-moon');
 }
 function toggleDarkMode() { applyTheme(!document.documentElement.classList.contains('dark'));}
 function applyFontSize() {
@@ -1129,9 +1206,9 @@ updateStatus('已切換語言：' + val, 'ready');
 
 /* ---------- 快捷按鈕 ---------- */
 const QUICK_PROMPTS = [
-{ icon: 'fa-route', label: '', text: '我從台北車站出發，想去陽明山賞花，晚上再去士林夜市吃晚餐，請幫我規劃最順利的路徑與推薦選項'},
-{ icon: 'fa-train-subway', label: '', text: '從板橋高鐵站出發到信義區台北101開會，請推薦最順利的交通路徑與備選方案'},
-{ icon: 'fa-mug-hot', label: '', text: '從台中火車站出發去逢甲夜市，途中想找間順路的特色咖啡廳，請給推薦選項'}
+{ icon: 'fa-route', label: '一日遊路線', text: '我從台北車站出發，想去陽明山賞花，晚上再去士林夜市吃晚餐，請幫我規劃最順利的路徑與推薦選項'},
+{ icon: 'fa-train-subway', label: '通勤怎麼去', text: '從板橋高鐵站出發到信義區台北101開會，請推薦最順利的交通路徑與備選方案'},
+{ icon: 'fa-mug-hot', label: '順路咖啡廳', text: '從台中火車站出發去逢甲夜市，途中想找間順路的特色咖啡廳，請給推薦選項'}
 ];
 function renderQuickButtons() {
 const box = $('quickButtonsContainer');
@@ -1168,7 +1245,6 @@ document.querySelectorAll('.clearEventsBtn').forEach(b => b.addEventListener('cl
 $('fileInput').addEventListener('change', handleFileSelect);
 $('removeAttachmentBtn').addEventListener('click', removeAttachment);
 $('themeToggle').addEventListener('click', toggleDarkMode);
-$('mobileThemeToggle').addEventListener('click', toggleDarkMode);
 $('mobileMenuThemeToggle').addEventListener('click', toggleDarkMode);
 $('languageSelect').addEventListener('change', e => changeLanguage(e.target.value));
 $('mobileLanguageSelect').addEventListener('change', e => changeLanguage(e.target.value));
