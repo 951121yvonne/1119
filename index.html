@@ -16,6 +16,7 @@ tailwind.config = { darkMode: 'class', theme: { extend: { colors: { sour: {
 <script src="https://cdn.jsdelivr.net/npm/marked@12.0.0/marked.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.0/dist/tesseract.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
   :root { --chat-font-size: 15px; }
   body { font-family: 'Inter', 'Noto Sans TC', sans-serif; }
@@ -90,6 +91,11 @@ tailwind.config = { darkMode: 'class', theme: { extend: { colors: { sour: {
           <button data-font="0" class="px-1.5 h-6 text-xs hover:bg-gray-100 dark:hover:bg-gray-700 rounded">重置</button>
           <button data-font="1" class="w-7 h-6 flex items-center justify-center text-xs hover:bg-gray-100 dark:hover:bg-gray-700 rounded font-bold">A+</button>
         </div>
+      </div>
+      <div class="authBox bg-white/40 dark:bg-black/30 p-2.5 rounded-lg space-y-2">
+        <div class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300"><i class="fa-solid fa-user text-[#A09ABC]"></i><span class="authStatus text-xs">本機模式（未登入）</span></div>
+        <button class="loginBtn w-full bg-[#A09ABC] hover:bg-[#8F89AD] text-white font-semibold py-2 rounded-lg text-xs transition">登入／註冊</button>
+        <button class="logoutBtn hidden w-full bg-white/60 dark:bg-black/30 text-gray-700 dark:text-gray-200 font-semibold py-2 rounded-lg text-xs border border-[#A09ABC]/30">登出</button>
       </div>
       <div class="grid grid-cols-2 gap-2">
         <button class="clearChatBtn bg-white/60 dark:bg-black/30 hover:bg-white dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 font-semibold py-2 px-2 rounded-lg text-xs transition border border-[#A09ABC]/30"><i class="fa-solid fa-trash-can mr-1"></i>清除目前聊天室</button>
@@ -199,11 +205,33 @@ tailwind.config = { darkMode: 'class', theme: { extend: { colors: { sour: {
         </div>
       </div>
     </div>
+    <div class="authBox bg-gray-50 dark:bg-black/30 p-3 rounded-lg space-y-2">
+      <div class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300"><i class="fa-solid fa-user text-[#A09ABC]"></i><span class="authStatus text-xs">本機模式（未登入）</span></div>
+      <button class="loginBtn w-full bg-[#A09ABC] text-white font-semibold py-2.5 rounded-lg text-xs">登入／註冊</button>
+      <button class="logoutBtn hidden w-full bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 font-semibold py-2.5 rounded-lg text-xs">登出</button>
+    </div>
     <div class="grid grid-cols-2 gap-2">
         <button class="clearChatBtn bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 font-semibold py-2.5 px-2 rounded-lg text-xs"><i class="fa-solid fa-trash-can mr-1"></i>清除目前聊天室</button>
         <button class="clearEventsBtn bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 font-semibold py-2.5 px-2 rounded-lg text-xs"><i class="fa-solid fa-calendar-xmark mr-1"></i>清除已存行程</button>
       </div>
     <button id="doneMenuBtn" class="w-full py-2.5 bg-[#A09ABC] text-white rounded-lg font-medium text-sm">完成</button>
+  </div>
+</div>
+
+<div id="authModal" class="fixed inset-0 bg-black/50 z-[60] hidden items-center justify-center p-4" role="dialog" aria-modal="true">
+  <div class="bg-white dark:bg-[#242034] w-full max-w-sm rounded-2xl p-6 space-y-4 shadow-xl">
+    <div class="flex items-center justify-between">
+      <h3 class="font-bold text-gray-800 dark:text-white" id="authTitle">登入 Chat Sour</h3>
+      <button id="closeAuthBtn" aria-label="關閉" class="text-gray-400"><i class="fa-solid fa-xmark text-lg"></i></button>
+    </div>
+    <p class="text-xs text-gray-500 dark:text-gray-400">登入後聊天室和行程會同步到雲端，換裝置登入同帳號就看得到自己的內容。</p>
+    <form id="authForm" class="space-y-3">
+      <input type="email" id="authEmail" required placeholder="Email" autocomplete="email" class="w-full bg-[#F7F5FA] dark:bg-[#181622] border border-gray-200 dark:border-gray-700 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-[#A09ABC] text-gray-800 dark:text-gray-200">
+      <input type="password" id="authPassword" required minlength="6" placeholder="密碼（至少 6 碼）" autocomplete="current-password" class="w-full bg-[#F7F5FA] dark:bg-[#181622] border border-gray-200 dark:border-gray-700 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-[#A09ABC] text-gray-800 dark:text-gray-200">
+      <p id="authMsg" class="text-xs text-red-500 hidden"></p>
+      <button type="submit" id="authSubmitBtn" class="w-full bg-[#A09ABC] hover:bg-[#8F89AD] text-white font-semibold py-2.5 rounded-lg text-sm transition">登入</button>
+    </form>
+    <button id="authToggleBtn" class="w-full text-xs text-[#A09ABC] hover:underline">還沒有帳號？註冊一個</button>
   </div>
 </div>
 
@@ -215,6 +243,15 @@ tailwind.config = { darkMode: 'class', theme: { extend: { colors: { sour: {
      （部署說明見 README.md，代理程式在 api/chat.js）
    ============================================================ */
 const API_ENDPOINT = '/api/chat';   // 後端代理位置，不要在這裡放任何金鑰
+
+/* ===== Supabase 帳號登入設定（選用）=====
+   建好 Supabase 專案後，把下面兩個值換成你的（步驟見 README）：
+   - SUPABASE_URL：Project Settings → API → Project URL
+   - SUPABASE_ANON_KEY：同頁的 anon / publishable key（公開金鑰，可以放前端）
+   千萬不要放 管理員金鑰，那把是管理員金鑰。
+   未設定時網站照常運作（本機模式，資料只存這台瀏覽器）。 */
+const SUPABASE_URL = 'https://kuamewsutptssanduvme.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_qrJvU5bJGA8vR9837M4OVA_ITL5hmg8';
 const REQUEST_TIMEOUT_MS = 30000;
 
 // === PURE FUNCTIONS START（可獨立測試的純函式）===
@@ -635,6 +672,31 @@ function stripRoomImages(rooms) {
     const copy = { ...rec }; delete copy.image; return copy;
   }) }));
 }
+// --- Supabase 同步純函式 ---
+function isSupabaseConfigured(url, key) {
+  return !!(url && key && /^https:\/\/.+\.supabase\.co\/?$/.test(String(url).trim())
+    && !String(url).includes('YOUR_') && !String(key).includes('YOUR_') && String(key).length > 20);
+}
+function roomsDataHasContent(data) {
+  if (!data) return false;
+  const rs = Array.isArray(data) ? data : data.rooms;
+  return Array.isArray(rs) && rs.some(r => r && Array.isArray(r.records) && r.records.length);
+}
+function decideSyncAction(cloud, local) {
+  // cloud/local: { rooms, events }
+  const cloudHas = !!cloud && (roomsDataHasContent(cloud.rooms) || (Array.isArray(cloud.events) && cloud.events.length));
+  if (cloudHas) return 'cloud';            // 雲端有資料 → 以雲端為準
+  const localHas = !!local && (roomsDataHasContent(local.rooms) || (Array.isArray(local.events) && local.events.length));
+  if (localHas) return 'upload';           // 雲端空、本機有 → 上傳本機
+  return 'none';
+}
+function buildSyncPayload(rooms, currentId, events) {
+  // 圖片 dataURL 很大，雲端版拿掉圖片只留文字，避免 jsonb 爆掉
+  return {
+    rooms: { rooms: stripRoomImages(rooms || []).slice(-50).map(r => ({ ...r, records: (r.records || []).slice(-100) })), currentId: currentId || null },
+    events: Array.isArray(events) ? events.slice(-200) : []
+  };
+}
 // === PURE FUNCTIONS END ===
 
 const $ = id => document.getElementById(id);
@@ -674,6 +736,7 @@ function persistRooms() {
     // 圖片太大存不下時，拿掉圖片至少保留文字對話，不要整體壞掉
     try { localStorage.setItem(ROOMS_STORAGE_KEY, payload(stripRoomImages(rooms))); } catch (e2) {}
   }
+  scheduleSync();
 }
 function saveChat() {
   const room = currentRoom();
@@ -722,6 +785,7 @@ function saveEvent(routeInfo) {
       destination: routeInfo.destination
     });
     try { localStorage.setItem(EVENTS_STORAGE_KEY, JSON.stringify(events.slice(-200))); } catch (e) {}
+    scheduleSync();
   }
   return conflicts;
 }
@@ -862,6 +926,7 @@ function clearSavedEvents() {
   if (!n) { updateStatus('目前沒有已存行程', 'ready'); return; }
   if (!confirm('確定要清除 ' + n + ' 筆已存行程嗎？之後就不會做撞期提醒了。')) return;
   try { localStorage.removeItem(EVENTS_STORAGE_KEY); } catch (e) {}
+  scheduleSync();
   updateStatus('已存行程已清除', 'ready');
 }
 
@@ -1388,6 +1453,143 @@ box.appendChild(btn);
 });
 }
 
+
+/* ---------- Supabase 登入與雲端同步（選用） ---------- */
+let supabaseClient = null;
+let currentUser = null;
+let syncTimer = null;
+let suppressSync = false;   // 套用雲端資料時不要又觸發上傳
+let authMode = 'login';     // login | register
+
+function supabaseReady() { return isSupabaseConfigured(SUPABASE_URL, SUPABASE_ANON_KEY); }
+function renderAuthUI() {
+  document.querySelectorAll('.authStatus').forEach(el => {
+    el.textContent = !supabaseReady() ? '本機模式（登入尚未設定）'
+      : currentUser ? '已登入：' + (currentUser.email || '') + '（雲端同步中）'
+      : '本機模式（未登入）';
+  });
+  document.querySelectorAll('.loginBtn').forEach(b => {
+    b.classList.toggle('hidden', !!currentUser);
+    b.textContent = supabaseReady() ? '登入／註冊' : '登入（尚未設定）';
+    b.disabled = !supabaseReady();
+  });
+  document.querySelectorAll('.logoutBtn').forEach(b => b.classList.toggle('hidden', !currentUser));
+}
+function scheduleSync() {
+  if (suppressSync || !supabaseClient || !currentUser) return;
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(syncToCloud, 1500);   // debounce：連續變更只同步一次
+}
+async function syncToCloud() {
+  if (!supabaseClient || !currentUser) return;
+  const room = currentRoom();
+  if (room) room.records = chatRecords.slice(-100);
+  const payload = buildSyncPayload(rooms, currentRoomId, loadSavedEvents());
+  const { error } = await supabaseClient.from('user_data').upsert(
+    { user_id: currentUser.id, rooms: payload.rooms, events: payload.events, updated_at: new Date().toISOString() },
+    { onConflict: 'user_id' });
+  if (error) updateStatus('雲端同步失敗，資料還在本機', 'ready');
+}
+async function pullFromCloud() {
+  if (!supabaseClient || !currentUser) return;
+  const { data, error } = await supabaseClient.from('user_data')
+    .select('rooms, events').eq('user_id', currentUser.id).maybeSingle();
+  if (error) { updateStatus('讀不到雲端資料，先用本機的', 'ready'); return; }
+  const local = { rooms: { rooms, currentId: currentRoomId }, events: loadSavedEvents() };
+  const action = decideSyncAction(data, local);
+  if (action === 'cloud') {
+    suppressSync = true;
+    try {
+      const cloudRooms = (data.rooms && data.rooms.rooms) || [];
+      if (cloudRooms.length) {
+        rooms = cloudRooms.filter(r => r && r.id && Array.isArray(r.records));
+        currentRoomId = rooms.some(r => r.id === data.rooms.currentId) ? data.rooms.currentId : sortedRooms(rooms)[0].id;
+      }
+      if (Array.isArray(data.events)) {
+        try { localStorage.setItem(EVENTS_STORAGE_KEY, JSON.stringify(data.events.slice(-200))); } catch (e) {}
+      }
+      persistRooms();
+      renderCurrentRoom();
+    } finally { suppressSync = false; }
+    updateStatus('已載入你的雲端聊天室', 'ready');
+  } else if (action === 'upload') {
+    await syncToCloud();
+    updateStatus('已把本機聊天室同步到雲端', 'ready');
+  }
+}
+function openAuthModal() {
+  if (!supabaseReady()) return;
+  $('authMsg').classList.add('hidden');
+  $('authModal').classList.remove('hidden');
+  $('authModal').classList.add('flex');
+  $('authEmail').focus();
+}
+function closeAuthModal() {
+  $('authModal').classList.add('hidden');
+  $('authModal').classList.remove('flex');
+}
+function setAuthMode(mode) {
+  authMode = mode;
+  $('authTitle').textContent = mode === 'login' ? '登入 Chat Sour' : '註冊 Chat Sour';
+  $('authSubmitBtn').textContent = mode === 'login' ? '登入' : '註冊';
+  $('authToggleBtn').textContent = mode === 'login' ? '還沒有帳號？註冊一個' : '已經有帳號？去登入';
+  $('authPassword').autocomplete = mode === 'login' ? 'current-password' : 'new-password';
+}
+async function handleAuthSubmit(e) {
+  e.preventDefault();
+  if (!supabaseClient) return;
+  const email = $('authEmail').value.trim();
+  const password = $('authPassword').value;
+  const msg = $('authMsg');
+  msg.classList.add('hidden');
+  $('authSubmitBtn').disabled = true;
+  try {
+    if (authMode === 'register') {
+      const { data, error } = await supabaseClient.auth.signUp({ email, password });
+      if (error) throw error;
+      if (!data.session) {
+        msg.textContent = '註冊成功，請去信箱點驗證連結後再登入（或在 Supabase 關閉 Confirm email）。';
+        msg.className = 'text-xs text-green-600';
+        msg.classList.remove('hidden');
+        setAuthMode('login');
+        return;
+      }
+    } else {
+      const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+    }
+    closeAuthModal();   // 後續由 onAuthStateChange 處理同步
+  } catch (err) {
+    msg.textContent = '失敗：' + (err && err.message ? err.message : '請檢查 Email 和密碼');
+    msg.className = 'text-xs text-red-500';
+    msg.classList.remove('hidden');
+  } finally { $('authSubmitBtn').disabled = false; }
+}
+async function handleLogout() {
+  if (supabaseClient) await supabaseClient.auth.signOut();
+  currentUser = null;
+  renderAuthUI();
+  updateStatus('已登出，回到本機模式（本機資料保留）', 'ready');
+}
+function initSupabase() {
+  renderAuthUI();
+  document.querySelectorAll('.loginBtn').forEach(b => b.addEventListener('click', openAuthModal));
+  document.querySelectorAll('.logoutBtn').forEach(b => b.addEventListener('click', handleLogout));
+  $('closeAuthBtn').addEventListener('click', closeAuthModal);
+  $('authModal').addEventListener('click', e => { if (e.target === $('authModal')) closeAuthModal(); });
+  $('authToggleBtn').addEventListener('click', () => setAuthMode(authMode === 'login' ? 'register' : 'login'));
+  $('authForm').addEventListener('submit', handleAuthSubmit);
+  if (!supabaseReady() || !window.supabase) return;   // 未設定就維持本機模式
+  supabaseClient = window.supabase.createClient(SUPABASE_URL.trim(), SUPABASE_ANON_KEY.trim());
+  supabaseClient.auth.onAuthStateChange(async (event, session) => {
+    const user = session && session.user ? session.user : null;
+    const changed = (user && user.id) !== (currentUser && currentUser.id);
+    currentUser = user;
+    renderAuthUI();
+    if (user && changed && event !== 'TOKEN_REFRESHED') await pullFromCloud();
+  });
+}
+
 /* ---------- 初始化 ---------- */
 function init() {
 const savedTheme = localStorage.getItem('sour-theme');
@@ -1398,6 +1600,7 @@ $('mobileLanguageSelect').value = currentLanguage;
 renderQuickButtons();
 restoreChat();
 initVoice();
+initSupabase();
 
 $('chatForm').addEventListener('submit', handleSend);
 $('userInput').addEventListener('input', autoResize);
