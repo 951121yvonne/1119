@@ -438,12 +438,174 @@ function cleanOcrText(text) {
   }
   return kept.join('\n').trim();
 }
+// === 座標感知 OCR：純文字會失去月曆格子的欄列位置，AI 會把整列行程亂配日期 ===
+// 從 Tesseract 結果取出 words（含 bbox/confidence）；v5 可能放在 data.words 或 blocks 巢狀結構
+function extractOcrWords(data) {
+  if (!data) return [];
+  if (Array.isArray(data.words) && data.words.length) return data.words;
+  const out = [];
+  for (const block of (data.blocks || [])) {
+    for (const para of (block.paragraphs || [])) {
+      for (const line of (para.lines || [])) {
+        for (const w of (line.words || [])) out.push(w);
+      }
+    }
+  }
+  return out;
+}
+function normalizeOcrWords(words) {
+  const out = [];
+  for (const w of (words || [])) {
+    const text = String((w && w.text) || '').replace(/\s+/g, '').trim();
+    const b = w && w.bbox;
+    if (!text || !b) continue;
+    const conf = typeof w.confidence === 'number' ? w.confidence : 100;
+    const isNumberLike = /^[\d:：.\-/]+$/.test(text);
+    if (conf < (isNumberLike ? 20 : 40)) continue;   // 濾掉低信心雜訊，日期/時間門檻放寬
+    const meaningful = (text.match(/[\u4e00-\u9fffA-Za-z0-9]/g) || []).length;
+    if (!meaningful) continue;
+    if (meaningful / text.length < 0.4) continue;
+    const x0 = +b.x0 || 0, y0 = +b.y0 || 0, x1 = +b.x1 || 0, y1 = +b.y1 || 0;
+    if (x1 <= x0 || y1 <= y0) continue;
+    out.push({ text, conf, x0, y0, x1, y1, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, h: y1 - y0 });
+  }
+  return out.sort((a, b) => (a.cy - b.cy) || (a.cx - b.cx));
+}
+function weekdayIndex(text) {
+  const t = String(text || '').replace(/[\s.。:：]/g, '');
+  const zh = { '日': 0, '天': 0, '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6 };
+  const m = t.match(/^(?:週|周|星期|禮拜)([日天一二三四五六])$/);
+  if (m) return zh[m[1]];
+  const en = { sun: 0, sunday: 0, mon: 1, monday: 1, tue: 2, tues: 2, tuesday: 2, wed: 3, wednesday: 3, thu: 4, thur: 4, thurs: 4, thursday: 4, fri: 5, friday: 5, sat: 6, saturday: 6 };
+  const key = t.toLowerCase();
+  return key in en ? en[key] : -1;
+}
+// 「週」「日」被 OCR 拆成兩個詞時先合併，表頭才偵測得到
+function mergeWeekdayWords(words) {
+  const out = [];
+  for (let i = 0; i < words.length; i++) {
+    const a = words[i], b = words[i + 1];
+    if (b && /^(週|周|星期|禮拜)$/.test(a.text) && /^[日天一二三四五六]$/.test(b.text) &&
+        Math.abs(a.cy - b.cy) <= Math.max(a.h, b.h) && b.x0 - a.x1 < Math.max(a.h, b.h) * 2) {
+      out.push({ ...a, text: a.text + b.text, x1: b.x1, cx: (a.x0 + b.x1) / 2, conf: Math.min(a.conf, b.conf) });
+      i++;
+    } else out.push(a);
+  }
+  return out;
+}
+function joinOcrWords(ws) {
+  let s = '';
+  for (const w of ws) {
+    if (!s) { s = w.text; continue; }
+    const prev = s[s.length - 1], cur = w.text[0];
+    const needSpace = /[A-Za-z0-9]$/.test(prev) && /^[A-Za-z0-9]/.test(cur);
+    s += (needSpace ? ' ' : '') + w.text;
+  }
+  return s.replace(/(\d)\s*[-–—]\s*(\d)/g, '$1-$2').trim();
+}
+function groupWordsByLine(words) {
+  const lines = [];
+  for (const w of words.slice().sort((a, b) => (a.cy - b.cy) || (a.cx - b.cx))) {
+    const line = lines.find(l => Math.abs(l.cy - w.cy) <= Math.max(8, 0.6 * Math.max(l.h, w.h)));
+    if (line) { line.words.push(w); line.cy = line.words.reduce((s, x) => s + x.cy, 0) / line.words.length; line.h = Math.max(line.h, w.h); }
+    else lines.push({ cy: w.cy, h: w.h, words: [w] });
+  }
+  for (const l of lines) l.words.sort((a, b) => a.cx - b.cx);
+  return lines.sort((a, b) => a.cy - b.cy);
+}
+// 依座標重建版面：偵測到週日~週六表頭就切 7 欄逐格呈現，否則退回分行文字
+function layoutOcrWords(rawWords) {
+  const words = mergeWeekdayWords(normalizeOcrWords(rawWords));
+  if (!words.length) return '';
+  const WEEK = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
+  // 找表頭列：同一水平帶內湊齊 7 個星期、x 由左到右遞增
+  const candidates = words.map(w => ({ w, idx: weekdayIndex(w.text) })).filter(c => c.idx >= 0);
+  let header = null;
+  for (const seed of candidates) {
+    const row = candidates.filter(c => Math.abs(c.w.cy - seed.w.cy) <= Math.max(10, seed.w.h));
+    const byIdx = {};
+    for (const c of row) if (!byIdx[c.idx] || c.w.conf > byIdx[c.idx].w.conf) byIdx[c.idx] = c;
+    if (Object.keys(byIdx).length === 7) {
+      const cols = WEEK.map((_, i) => byIdx[i].w);
+      if (cols.every((w, i) => i === 0 || w.cx > cols[i - 1].cx)) { header = cols; break; }
+    }
+  }
+  if (!header) {
+    // 無表頭：依 y 分行、行內依 x 排序，至少保留閱讀順序
+    return cleanOcrText(groupWordsByLine(words).map(l => joinOcrWords(l.words)).join('\n'));
+  }
+  const bounds = [];
+  for (let i = 0; i < 6; i++) bounds.push((header[i].cx + header[i + 1].cx) / 2);
+  const colOf = w => { let c = 0; while (c < 6 && w.cx > bounds[c]) c++; return c; };
+  const headerBottom = Math.max(...header.map(w => w.y1));
+  const headerTop = Math.min(...header.map(w => w.y0));
+  const above = words.filter(w => w.cy < headerTop);
+  const body = words.filter(w => w.y0 >= headerBottom - 2 && weekdayIndex(w.text) < 0);
+  // 日期數字（1~31 獨立詞，或「4採買日」這種黏在一起的）
+  const dateOf = w => {
+    const m = w.text.match(/^(3[01]|[12]\d|[1-9])(?=$|[^\d:：])/);
+    return m ? parseInt(m[1], 10) : null;
+  };
+  const dateWords = body.filter(w => dateOf(w) !== null);
+  // 以日期數字的 y 分週列
+  const rowBands = [];
+  for (const w of dateWords.slice().sort((a, b) => a.cy - b.cy)) {
+    const band = rowBands.find(r => Math.abs(r.cy - w.cy) <= Math.max(10, w.h));
+    if (band) band.dates.push(w);
+    else rowBands.push({ cy: w.cy, dates: [w] });
+  }
+  rowBands.sort((a, b) => a.cy - b.cy);
+  if (!rowBands.length) {
+    return cleanOcrText(groupWordsByLine(words).map(l => joinOcrWords(l.words)).join('\n'));
+  }
+  const spacings = [];
+  for (let i = 1; i < rowBands.length; i++) spacings.push(rowBands[i].cy - rowBands[i - 1].cy);
+  const spacing = spacings.length ? spacings.slice().sort((a, b) => a - b)[Math.floor(spacings.length / 2)] : 120;
+  const calBottom = rowBands[rowBands.length - 1].cy + spacing * 0.85;
+  const lines = ['[依圖片座標重建的月曆版面：每一列是一週，每欄的星期固定；只有同一格（同欄、該日期下方）的行程屬於那一天，空格就是無行程]'];
+  const title = cleanOcrText(groupWordsByLine(above).map(l => joinOcrWords(l.words)).join('\n'));
+  if (title) lines.push('圖片上方標題：' + title.replace(/\n/g, ' '));
+  rowBands.forEach((band, ri) => {
+    const top = ri === 0 ? headerBottom : (rowBands[ri - 1].cy + band.cy) / 2;
+    const bottom = ri === rowBands.length - 1 ? calBottom : (band.cy + rowBands[ri + 1].cy) / 2;
+    // 本列各欄的日期；缺的用同列其他日期推算（僅在多數一致時）
+    const known = {};
+    for (const w of band.dates) known[colOf(w)] = dateOf(w);
+    const offsets = Object.entries(known).map(([c, d]) => d - (+c));
+    const offsetCounts = {};
+    offsets.forEach(o => offsetCounts[o] = (offsetCounts[o] || 0) + 1);
+    const bestOffset = Object.entries(offsetCounts).sort((a, b) => b[1] - a[1])[0];
+    lines.push('第' + (ri + 1) + '週：');
+    for (let c = 0; c < 7; c++) {
+      let date = known[c];
+      if (date == null && bestOffset && bestOffset[1] >= 3) {
+        const inferred = (+bestOffset[0]) + c;
+        if (inferred >= 1 && inferred <= 31) date = inferred;
+      }
+      const cellWords = body.filter(w => colOf(w) === c && w.cy >= top && w.cy < bottom && dateOf(w) === null);
+      // 日期與行程黏成一詞時，把行程部分救回來
+      for (const w of band.dates) {
+        if (colOf(w) !== c) continue;
+        const rest = w.text.replace(/^(3[01]|[12]\d|[1-9])/, '');
+        if (rest) cellWords.push({ ...w, text: rest });
+      }
+      const cellText = groupWordsByLine(cellWords).map(l => joinOcrWords(l.words)).filter(Boolean).join(' ');
+      const label = WEEK[c] + (date != null ? ' ' + date + '日' : '（日期未辨識）');
+      lines.push('- ' + label + '：' + (cellText || '無行程'));
+    }
+  });
+  const below = body.filter(w => w.cy >= calBottom);
+  const footer = cleanOcrText(groupWordsByLine(below).map(l => joinOcrWords(l.words)).join('\n'));
+  if (footer) lines.push('圖片下方文字（不屬於任何日期）：' + footer.replace(/\n/g, ' '));
+  return lines.join('\n');
+}
 // 圖片回覆規則（只給 AI 看，畫面不呈現）：避免 AI 離題編造
 const IMAGE_REPLY_RULES = '[圖片回覆規則]\n' +
   '1. 先依上面辨識到的圖片內容回答使用者的問題；引用圖片裡的行程、時間、地點時，只講辨識到的，不要補不存在的活動。\n' +
   '2. 使用者沒有問路線或交通，就不要自己規劃路線、不要推薦景點、不要假設使用者在哪個城市，也不要附路線 json。\n' +
   '3. 辨識內容不清楚或不足以回答時，直接說看不清楚、請使用者補充說明，不要編造行程、地點或時間。\n' +
-  '4. 使用者只傳圖片、沒有打字時，先整理圖片裡的行程重點，最後問使用者想怎麼安排，不要直接給路線規劃。';
+  '4. 使用者只傳圖片、沒有打字時，先整理圖片裡的行程重點，最後問使用者想怎麼安排，不要直接給路線規劃。\n' +
+  '5. 圖片是月曆或表格時，必須依欄位判斷星期與日期：同一格（同欄、該日期下方）的行程才屬於那一天，不要把整列其他星期的行程算給同一天。回答前先核對日期數字與星期欄是否對得上；某格寫「無行程」就是那天沒行程；歸屬不確定就說不確定，不要亂配日期。';
 // 組裝送給 AI 的內容：畫面只顯示使用者打的字與圖片，附件/圖片辨識文字只進這裡，不呈現
 function buildAiText(displayText, att) {
   const base = String(displayText || '').trim();
@@ -451,7 +613,7 @@ function buildAiText(displayText, att) {
   if (att.kind === 'text') return (base + '\n\n[附件 ' + att.name + ' 內容]\n' + String(att.content || '').slice(0, 4000)).trim();
   if (att.kind === 'image') {
     const head = base || '我傳了一張圖片，請先整理圖片裡的行程重點，最後問我想怎麼安排。';
-    const ocr = att.ocrOk ? cleanOcrText(att.ocrText) : '';
+    const ocr = att.ocrOk ? (att.ocrLayout ? String(att.ocrText || '').trim() : cleanOcrText(att.ocrText)) : '';
     if (ocr) {
       return head + '\n\n[使用者上傳的圖片內容（系統辨識，可能有誤）]\n' + ocr.slice(0, 4000) +
         '\n\n' + IMAGE_REPLY_RULES;
@@ -485,7 +647,8 @@ let messageHistory = [];        // 只存乾淨文字，不存 JSON
 let isSending = false;
 let attachedFile = null;
 let attachedText = null;        // .txt 內容（真的讀進來）
-let attachedOcrText = null;     // 圖片 OCR 辨識出的文字
+let attachedOcrText = null;     // 圖片 OCR 辨識出的文字（座標重建版面或分行文字）
+let attachedOcrLayout = false;  // attachedOcrText 是否已是座標重建版面（不需再清理）
 let attachedOcrState = 'none';  // none | pending | done | failed
 let attachmentSeq = 0;          // 防止舊的辨識結果蓋掉新附件
 let attachedImageData = null;   // 壓縮後圖片 dataURL（顯示與保存用）
@@ -898,7 +1061,7 @@ function systemInstruction() {
 const now = new Date().toISOString();
 return '[系統指令：請以「Sour」（理性、貼心、擅長規劃最順利路徑的檸檬助理）的口吻回覆，強制使用「' + currentLanguage + '」回答。現在時間是 ' + now + '（台灣時間請自行換算）。\n' +
 '先判斷使用者這句話在問什麼，問什麼答什麼，不要自己延伸：\n' +
-'- 如果對話裡有使用者上傳圖片的辨識內容（例如行事曆、練球表截圖），先依辨識內容回答；使用者問某天／某個日期，就整理圖片裡那天的行程。只講辨識到的內容，不要補不存在的活動、時間或地點；看不清楚就直接說看不清楚並請使用者補充，不要編造。\n' +
+'- 如果對話裡有使用者上傳圖片的辨識內容（例如行事曆、練球表截圖），先依辨識內容回答；使用者問某天／某個日期，就整理圖片裡那天的行程。圖片是月曆或表格時依欄位判斷星期與日期，同一格的行程才屬於那一天，不要把整列其他星期的行程算給同一天，回答前核對日期數字與星期欄是否對得上，歸屬不確定就說不確定。只講辨識到的內容，不要補不存在的活動、時間或地點；看不清楚就直接說看不清楚並請使用者補充，不要編造。\n' +
 '- 使用者沒有問路線或交通（例如只是傳圖片、問某天有什麼行程、閒聊），就不要規劃路線、不要推薦景點、不要假設使用者在哪個城市，也不要附 json。只傳圖片沒打字時，先整理圖片裡的行程重點，最後問使用者想怎麼安排。\n' +
 '只有使用者明確在問路線／交通／怎麼去時，才在回覆中：\n' +
 '1. 明確指出「出發地」、「目的地」與順路停靠點，地點名稱盡量補上城市或行政區，避免模糊。\n' +
@@ -965,7 +1128,7 @@ try {
     const isImage = attachedFile.type.startsWith('image/');
     const isText = attachedFile.type === 'text/plain' || attachedFile.name.endsWith('.txt');
     att = isImage
-      ? { kind: 'image', name: attachedFile.name, ocrOk: attachedOcrState === 'done', ocrText: attachedOcrText }
+      ? { kind: 'image', name: attachedFile.name, ocrOk: attachedOcrState === 'done', ocrText: attachedOcrText, ocrLayout: attachedOcrLayout }
       : isText
         ? { kind: 'text', name: attachedFile.name, content: attachedText || '' }
         : { kind: 'file', name: attachedFile.name };
@@ -1016,6 +1179,7 @@ if (file.size > 5 * 1024 * 1024) { updateStatus('檔案太大，請選 5MB 以�
 attachedFile = file;
 attachedText = null;
 attachedOcrText = null;
+attachedOcrLayout = false;
 attachedOcrState = 'none';
 attachedImageData = null;
 attachedOcrPromise = null;
@@ -1078,7 +1242,7 @@ async function ocrRecognize(image) {
     const worker = await Tesseract.createWorker('chi_tra+eng');
     try {
       await worker.setParameters({ tessedit_pageseg_mode: '11', preserve_interword_spaces: '1' });
-      const { data } = await worker.recognize(image);
+      const { data } = await worker.recognize(image, {}, { text: true, blocks: true });
       return data;
     } finally { try { await worker.terminate(); } catch (e) {} }
   }
@@ -1097,8 +1261,11 @@ return prepareOcrImage(file)
 .then(image => ocrRecognize(image))
 .then(data => {
 if (seq !== attachmentSeq) return;
-const text = cleanOcrText(data && data.text || '');
+// 座標感知：用 words 座標重建月曆欄列版面，避免 AI 把整列行程亂配日期；拿不到座標才退回純文字
+const layout = layoutOcrWords(extractOcrWords(data));
+const text = layout || cleanOcrText(data && data.text || '');
 attachedOcrText = text || null;
+attachedOcrLayout = !!layout;
 attachedOcrState = text ? 'done' : 'failed';
 setAttachmentSpinner(false);
 }).catch(err => {
@@ -1131,7 +1298,7 @@ updateStatus(msg, 'ready');
 }, { timeout: 10000, maximumAge: 60000 });
 }
 function removeAttachment() {
-attachedFile = null; attachedText = null; attachedOcrText = null; attachedOcrState = 'none';
+attachedFile = null; attachedText = null; attachedOcrText = null; attachedOcrLayout = false; attachedOcrState = 'none';
 attachedImageData = null; attachedOcrPromise = null; attachmentSeq++;
 $('fileInput').value = '';
 $('attachmentBar').classList.add('hidden');
