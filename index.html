@@ -42,7 +42,7 @@ tailwind.config = { darkMode: 'class', theme: { extend: { colors: { sour: {
 </head>
 <body class="h-[100dvh] bg-[#F7F5FA] dark:bg-[#181622] text-gray-800 dark:text-[#E6E4EE] transition-colors duration-200 flex flex-col md:flex-row overflow-hidden">
 
-<aside class="hidden md:flex md:w-80 lg:w-96 bg-[#E1DEE9] dark:bg-[#242034] p-6 flex-col justify-between border-r border-[#A09ABC]/20 shadow-sm z-10">
+<aside class="hidden md:flex md:w-80 lg:w-96 bg-[#E1DEE9] dark:bg-[#242034] p-6 flex-col justify-between border-r border-[#A09ABC]/20 shadow-sm z-10 overflow-y-auto chat-scroll">
   <div>
     <div class="flex items-center gap-4 mb-6">
       <div class="w-16 h-16 rounded-full bg-[#F4D068] flex items-center justify-center shadow-md relative lemon-bounce flex-shrink-0 border-2 border-white dark:border-gray-700">
@@ -57,6 +57,13 @@ tailwind.config = { darkMode: 'class', theme: { extend: { colors: { sour: {
     <div class="bg-white/60 dark:bg-black/25 backdrop-blur-sm p-4 rounded-xl mb-6 text-sm leading-relaxed border border-white/40 dark:border-gray-700/50">
       <p class="font-semibold text-[#A09ABC] dark:text-purple-300 mb-1 flex items-center gap-2"><i class="fa-solid fa-lemon text-[#F4D068]"></i> 智慧導航與行程助理</p>
       <p class="text-gray-600 dark:text-gray-300 text-xs">只要在對話中提到<strong>出發地</strong>與<strong>目的地</strong>，我會自動分析最順利路徑、推薦選項，並產生一鍵導航與日曆卡片！</p>
+    </div>
+    <div class="mb-5">
+      <div class="flex items-center justify-between mb-2">
+        <h3 class="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">聊天室</h3>
+        <button class="newRoomBtn bg-[#F4D068] hover:bg-[#E5C055] text-gray-900 font-semibold py-1 px-2.5 rounded-lg text-xs transition shadow-sm"><i class="fa-solid fa-plus mr-1"></i>新聊天室</button>
+      </div>
+      <div class="roomList space-y-1.5 max-h-56 overflow-y-auto chat-scroll pr-1"></div>
     </div>
     <div class="space-y-4">
       <h3 class="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">偏好與快捷工具</h3>
@@ -83,7 +90,7 @@ tailwind.config = { darkMode: 'class', theme: { extend: { colors: { sour: {
         </div>
       </div>
       <div class="grid grid-cols-2 gap-2">
-        <button class="clearChatBtn bg-white/60 dark:bg-black/30 hover:bg-white dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 font-semibold py-2 px-2 rounded-lg text-xs transition border border-[#A09ABC]/30"><i class="fa-solid fa-trash-can mr-1"></i>清除對話</button>
+        <button class="clearChatBtn bg-white/60 dark:bg-black/30 hover:bg-white dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 font-semibold py-2 px-2 rounded-lg text-xs transition border border-[#A09ABC]/30"><i class="fa-solid fa-trash-can mr-1"></i>清除目前聊天室</button>
         <button class="clearEventsBtn bg-white/60 dark:bg-black/30 hover:bg-white dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 font-semibold py-2 px-2 rounded-lg text-xs transition border border-[#A09ABC]/30"><i class="fa-solid fa-calendar-xmark mr-1"></i>清除已存行程</button>
       </div>
     </div>
@@ -101,7 +108,7 @@ tailwind.config = { darkMode: 'class', theme: { extend: { colors: { sour: {
       </div>
       <div>
         <h2 class="font-bold text-gray-800 dark:text-white text-base leading-tight">Chat Sour</h2>
-        <p class="text-[11px] text-gray-500 dark:text-gray-400">智慧導航、行程與日曆助理</p>
+        <p class="text-[11px] text-gray-500 dark:text-gray-400 truncate max-w-[55vw]"><span id="currentRoomTitle">智慧導航、行程與日曆助理</span></p>
       </div>
     </div>
     <div class="flex items-center gap-1.5 md:hidden">
@@ -157,10 +164,17 @@ tailwind.config = { darkMode: 'class', theme: { extend: { colors: { sour: {
 </main>
 
 <div id="mobileMenuModal" class="fixed inset-0 bg-black/50 z-50 hidden flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true">
-  <div class="bg-white dark:bg-[#242034] w-full max-w-md rounded-t-2xl sm:rounded-2xl p-5 space-y-4">
+  <div class="bg-white dark:bg-[#242034] w-full max-w-md rounded-t-2xl sm:rounded-2xl p-5 space-y-4 max-h-[92dvh] overflow-y-auto chat-scroll">
     <div class="flex items-center justify-between border-b pb-3 border-gray-200 dark:border-gray-700">
       <h3 class="font-bold text-gray-800 dark:text-white">系統設定與快捷工具</h3>
       <button id="closeMenuBtn" aria-label="關閉" class="text-gray-400"><i class="fa-solid fa-xmark text-lg"></i></button>
+    </div>
+    <div>
+      <div class="flex items-center justify-between mb-2">
+        <h4 class="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">聊天室</h4>
+        <button class="newRoomBtn bg-[#F4D068] hover:bg-[#E5C055] text-gray-900 font-semibold py-1 px-2.5 rounded-lg text-xs transition shadow-sm"><i class="fa-solid fa-plus mr-1"></i>新聊天室</button>
+      </div>
+      <div class="roomList space-y-1.5 max-h-48 overflow-y-auto chat-scroll pr-1"></div>
     </div>
     <div class="space-y-3">
       <div class="grid grid-cols-2 gap-2">
@@ -187,7 +201,7 @@ tailwind.config = { darkMode: 'class', theme: { extend: { colors: { sour: {
       </div>
     </div>
     <div class="grid grid-cols-2 gap-2">
-        <button class="clearChatBtn bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 font-semibold py-2.5 px-2 rounded-lg text-xs"><i class="fa-solid fa-trash-can mr-1"></i>清除對話</button>
+        <button class="clearChatBtn bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 font-semibold py-2.5 px-2 rounded-lg text-xs"><i class="fa-solid fa-trash-can mr-1"></i>清除目前聊天室</button>
         <button class="clearEventsBtn bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 font-semibold py-2.5 px-2 rounded-lg text-xs"><i class="fa-solid fa-calendar-xmark mr-1"></i>清除已存行程</button>
       </div>
     <button id="doneMenuBtn" class="w-full py-2.5 bg-[#A09ABC] text-white rounded-lg font-medium text-sm">完成</button>
@@ -371,6 +385,42 @@ function buildGroupCopyText(cleanMarkdown, routeInfo) {
   if (body) lines.push('', body);
   return lines.join('\n');
 }
+function makeChatTitle(text) {
+  const first = String(text || '').split('\n')[0].replace(/\s+/g, ' ').trim();
+  if (!first) return '新聊天室';
+  return first.length > 18 ? first.slice(0, 18) + '…' : first;
+}
+function createChatRoom(now, id) {
+  return {
+    id: id || ('room-' + now + '-' + Math.random().toString(36).slice(2, 8)),
+    title: '新聊天室', customTitle: false,
+    records: [], createdAt: now, updatedAt: now
+  };
+}
+function roomTitleFromRecords(records) {
+  const firstUser = (records || []).find(r => r && r.role === 'user' && r.text);
+  return firstUser ? makeChatTitle(firstUser.text) : '新聊天室';
+}
+function migrateLegacyChat(records, now) {
+  // 舊版單一對話 → 第一間聊天室，內容不遺失
+  const room = createChatRoom(now);
+  room.records = Array.isArray(records) ? records : [];
+  room.title = roomTitleFromRecords(room.records);
+  return room;
+}
+function deleteRoomFromList(rooms, currentId, deleteId) {
+  const next = (rooms || []).filter(r => r.id !== deleteId);
+  let nextCurrentId = currentId;
+  if (currentId === deleteId) {
+    // 刪掉目前聊天室：切到最近更新的那間，沒有就回傳 null 讓呼叫端開新的
+    const sorted = next.slice().sort((a, b) => b.updatedAt - a.updatedAt);
+    nextCurrentId = sorted.length ? sorted[0].id : null;
+  }
+  return { rooms: next, currentId: nextCurrentId };
+}
+function sortedRooms(rooms) {
+  return (rooms || []).slice().sort((a, b) => b.updatedAt - a.updatedAt);
+}
 // === PURE FUNCTIONS END ===
 
 const $ = id => document.getElementById(id);
@@ -386,14 +436,51 @@ let attachedText = null;        // .txt 內容（真的讀進來）
 let attachedOcrText = null;     // 圖片 OCR 辨識出的文字
 let attachedOcrState = 'none';  // none | pending | done | failed
 let attachmentSeq = 0;          // 防止舊的 OCR 結果蓋掉新附件
-let chatRecords = [];           // 畫面訊息紀錄（存 localStorage 用）
-const CHAT_STORAGE_KEY = 'sour-chat-v1';
+let chatRecords = [];           // 目前聊天室的畫面訊息紀錄
+let rooms = [];                 // 全部聊天室 [{id,title,customTitle,records,createdAt,updatedAt}]
+let currentRoomId = null;
+const CHAT_STORAGE_KEY = 'sour-chat-v1';    // 舊版單一對話（會遷移）
+const ROOMS_STORAGE_KEY = 'sour-rooms-v1';  // 多聊天室
 const EVENTS_STORAGE_KEY = 'sour-events-v1';
 const copyRegistry = new Map(); // 複製按鈕用 id 查文字，不把內容塞進 onclick
 let copySeq = 0;
 
+function currentRoom() { return rooms.find(r => r.id === currentRoomId) || null; }
+function persistRooms() {
+  try {
+    localStorage.setItem(ROOMS_STORAGE_KEY, JSON.stringify({
+      rooms: rooms.slice(-50).map(r => ({ ...r, records: r.records.slice(-100) })),
+      currentId: currentRoomId
+    }));
+  } catch (e) { /* 空間不足時不擋使用 */ }
+}
 function saveChat() {
-  try { localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(chatRecords.slice(-100))); } catch (e) {}
+  const room = currentRoom();
+  if (room) {
+    room.records = chatRecords.slice(-100);
+    room.updatedAt = Date.now();
+    if (!room.customTitle) room.title = roomTitleFromRecords(room.records);
+  }
+  persistRooms();
+  renderRoomList();
+}
+function loadRooms() {
+  let data = null;
+  try { data = JSON.parse(localStorage.getItem(ROOMS_STORAGE_KEY) || 'null'); } catch (e) {}
+  if (data && Array.isArray(data.rooms) && data.rooms.length) {
+    rooms = data.rooms.filter(r => r && r.id && Array.isArray(r.records));
+    currentRoomId = rooms.some(r => r.id === data.currentId) ? data.currentId : sortedRooms(rooms)[0].id;
+  } else {
+    // 遷移舊版單一對話，不遺失
+    let legacy = [];
+    try { legacy = JSON.parse(localStorage.getItem(CHAT_STORAGE_KEY) || '[]'); } catch (e) {}
+    const room = migrateLegacyChat(Array.isArray(legacy) ? legacy : [], Date.now());
+    rooms = [room];
+    currentRoomId = room.id;
+    persistRooms();
+    try { localStorage.removeItem(CHAT_STORAGE_KEY); } catch (e) {}
+  }
+  if (!rooms.length) { const room = createChatRoom(Date.now()); rooms = [room]; currentRoomId = room.id; persistRooms(); }
 }
 function loadSavedEvents() {
   try { const v = JSON.parse(localStorage.getItem(EVENTS_STORAGE_KEY) || '[]'); return Array.isArray(v) ? v : []; }
@@ -418,11 +505,136 @@ function saveEvent(routeInfo) {
   return conflicts;
 }
 function clearChat() {
-  if (!confirm('確定要清除全部對話嗎？')) return;
+  const room = currentRoom();
+  if (!confirm('確定要清除目前聊天室「' + (room ? room.title : '') + '」的對話嗎？其他聊天室和已存行程不受影響。')) return;
   chatRecords = []; messageHistory = [];
-  try { localStorage.removeItem(CHAT_STORAGE_KEY); } catch (e) {}
+  if (room) { room.records = []; room.title = '新聊天室'; room.customTitle = false; room.updatedAt = Date.now(); }
+  persistRooms();
   document.querySelectorAll('#chatContainer > div:not(#welcomeMessage)').forEach(el => el.remove());
-  updateStatus('對話已清除', 'ready');
+  renderRoomList();
+  updateStatus('目前聊天室已清除', 'ready');
+}
+
+/* ---------- 聊天室 ---------- */
+function formatRoomTime(ts) {
+  const d = new Date(ts);
+  if (isNaN(d)) return '';
+  const pad = n => String(n).padStart(2, '0');
+  return pad(d.getMonth() + 1) + '/' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+}
+function renderRoomList() {
+  const room = currentRoom();
+  const titleEl = $('currentRoomTitle');
+  if (titleEl) titleEl.textContent = room ? '聊天室：' + room.title : '智慧導航、行程與日曆助理';
+  document.querySelectorAll('.roomList').forEach(list => {
+    list.innerHTML = '';
+    sortedRooms(rooms).forEach(r => {
+      const active = r.id === currentRoomId;
+      const item = document.createElement('div');
+      item.className = 'flex items-center gap-1 rounded-lg border transition ' + (active
+        ? 'bg-[#F4D068]/40 dark:bg-[#F4D068]/20 border-[#F4D068]'
+        : 'bg-white/50 dark:bg-black/25 border-transparent hover:bg-white/80 dark:hover:bg-gray-700/60');
+      const main = document.createElement('button');
+      main.className = 'flex-1 min-w-0 text-left px-2.5 py-2';
+      const title = document.createElement('div');
+      title.className = 'text-xs font-semibold truncate ' + (active ? 'text-gray-900 dark:text-white' : 'text-gray-700 dark:text-gray-200');
+      title.textContent = (active ? '● ' : '') + r.title;
+      const time = document.createElement('div');
+      time.className = 'text-[10px] text-gray-500 dark:text-gray-400';
+      time.textContent = formatRoomTime(r.updatedAt) + (r.records.length ? '・' + r.records.length + ' 則訊息' : '・尚無訊息');
+      main.appendChild(title); main.appendChild(time);
+      main.addEventListener('click', () => switchRoom(r.id));
+      const renameBtn = document.createElement('button');
+      renameBtn.className = 'p-1.5 text-gray-400 hover:text-[#A09ABC] flex-shrink-0';
+      renameBtn.title = '重新命名'; renameBtn.setAttribute('aria-label', '重新命名聊天室');
+      renameBtn.innerHTML = '<i class="fa-solid fa-pen text-[10px]"></i>';
+      renameBtn.addEventListener('click', () => renameRoom(r.id));
+      const delBtn = document.createElement('button');
+      delBtn.className = 'p-1.5 text-gray-400 hover:text-red-500 flex-shrink-0';
+      delBtn.title = '刪除聊天室'; delBtn.setAttribute('aria-label', '刪除聊天室');
+      delBtn.innerHTML = '<i class="fa-solid fa-trash-can text-[10px]"></i>';
+      delBtn.addEventListener('click', () => deleteRoom(r.id));
+      item.appendChild(main); item.appendChild(renameBtn); item.appendChild(delBtn);
+      list.appendChild(item);
+    });
+  });
+}
+function renderCurrentRoom() {
+  document.querySelectorAll('#chatContainer > div:not(#welcomeMessage)').forEach(el => el.remove());
+  const room = currentRoom();
+  chatRecords = room ? room.records.slice() : [];
+  chatRecords.forEach((rec, i) => {
+    if (rec.role === 'user') appendUserMessage(rec.text, i);
+    else renderBotInto(appendBotThinking(), rec.text, rec.routeInfo || null, rec.conflicts || []);
+  });
+  messageHistory = chatRecords.map(r => ({ role: r.role, content: r.text })).slice(-8);
+  renderRoomList();
+  scrollToBottom(true);
+}
+function guardRoomAction() {
+  if (isSending) { updateStatus('Sour 還在回覆中，等回完再切換聊天室喔', 'thinking'); return true; }
+  return false;
+}
+function switchRoom(id) {
+  if (id === currentRoomId) { $('mobileMenuModal').classList.add('hidden'); return; }
+  if (guardRoomAction()) return;
+  // 先把目前聊天室存好再切
+  const room = currentRoom();
+  if (room) { room.records = chatRecords.slice(-100); }
+  currentRoomId = id;
+  persistRooms();
+  renderCurrentRoom();
+  $('mobileMenuModal').classList.add('hidden');
+  updateStatus('已切換到聊天室：' + (currentRoom() ? currentRoom().title : ''), 'ready');
+}
+function newRoom() {
+  if (guardRoomAction()) return;
+  const room = currentRoom();
+  if (room && !room.records.length && !chatRecords.length) {
+    $('mobileMenuModal').classList.add('hidden');
+    $('userInput').focus();
+    updateStatus('這間還是新的，直接開始聊吧', 'ready');
+    return;
+  }
+  if (room) room.records = chatRecords.slice(-100);
+  const fresh = createChatRoom(Date.now());
+  rooms.push(fresh);
+  currentRoomId = fresh.id;
+  persistRooms();
+  renderCurrentRoom();
+  $('mobileMenuModal').classList.add('hidden');
+  $('userInput').focus();
+  updateStatus('已開新聊天室，舊的還在列表裡', 'ready');
+}
+function renameRoom(id) {
+  if (guardRoomAction()) return;
+  const room = rooms.find(r => r.id === id);
+  if (!room) return;
+  const name = prompt('聊天室名稱：', room.title);
+  if (name === null) return;
+  const trimmed = name.trim();
+  if (!trimmed) { updateStatus('名稱不能是空的', 'ready'); return; }
+  room.title = trimmed.slice(0, 40);
+  room.customTitle = true;
+  persistRooms();
+  renderRoomList();
+}
+function deleteRoom(id) {
+  if (guardRoomAction()) return;
+  const room = rooms.find(r => r.id === id);
+  if (!room) return;
+  if (!confirm('確定要刪除聊天室「' + room.title + '」嗎？裡面的對話會一起刪掉，已存行程不受影響。')) return;
+  const result = deleteRoomFromList(rooms, currentRoomId, id);
+  rooms = result.rooms;
+  currentRoomId = result.currentId;
+  if (!currentRoomId) {
+    const fresh = createChatRoom(Date.now());
+    rooms.push(fresh);
+    currentRoomId = fresh.id;
+  }
+  persistRooms();
+  renderCurrentRoom();
+  updateStatus('聊天室已刪除', 'ready');
 }
 function clearSavedEvents() {
   const n = loadSavedEvents().length;
@@ -612,16 +824,8 @@ function updateBotMessage(div, rawReply, userQuery) {
   return { clean: cleanMarkdown, routeInfo, conflicts };
 }
 function restoreChat() {
-  let saved = [];
-  try { saved = JSON.parse(localStorage.getItem(CHAT_STORAGE_KEY) || '[]'); } catch (e) {}
-  if (!Array.isArray(saved) || !saved.length) return;
-  chatRecords = saved;
-  saved.forEach((rec, i) => {
-    if (rec.role === 'user') appendUserMessage(rec.text, i);
-    else renderBotInto(appendBotThinking(), rec.text, rec.routeInfo || null, rec.conflicts || []);
-  });
-  messageHistory = chatRecords.map(r => ({ role: r.role, content: r.text })).slice(-8);
-  scrollToBottom(true);
+  loadRooms();          // 含舊版單一對話遷移
+  renderCurrentRoom();  // 還原目前聊天室（訊息、導航卡片、撞期提醒）與列表
 }
 
 function systemInstruction() {
@@ -894,6 +1098,7 @@ if (e.key === 'Enter' &&!e.shiftKey &&!e.isComposing) { e.preventDefault(); hand
 $('micBtn').addEventListener('click', toggleVoiceInput);
 $('geoBtn').addEventListener('click', useCurrentLocation);
 document.querySelectorAll('.clearChatBtn').forEach(b => b.addEventListener('click', clearChat));
+document.querySelectorAll('.newRoomBtn').forEach(b => b.addEventListener('click', newRoom));
 document.querySelectorAll('.clearEventsBtn').forEach(b => b.addEventListener('click', clearSavedEvents));
 $('fileInput').addEventListener('change', handleFileSelect);
 $('removeAttachmentBtn').addEventListener('click', removeAttachment);
