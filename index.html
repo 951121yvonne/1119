@@ -1,679 +1,725 @@
 <!DOCTYPE html>
 <html lang="zh-TW" class="h-full">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Chat Sour - 日常行程安排與日曆助理</title>
-    <!-- Tailwind CSS CDN -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            darkMode: 'class',
-            theme: {
-                extend: {
-                    colors: {
-                        sour: {
-                            purple: '#A09ABC',
-                            light: '#E1DEE9',
-                            bgLight: '#F7F5FA',
-                            lemon: '#F4D068',
-                            lemonHover: '#E5C055',
-                            darkBg: '#181622',
-                            darkCard: '#242034',
-                            darkText: '#E6E4EE'
-                        }
-                    }
-                }
-            }
-        }
-    </script>
-    <!-- Font Awesome Icons -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <!-- Google Fonts Inter & Noto Sans TC -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
-    <!-- Marked.js for Markdown parsing -->
-    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-    <style>
-        body {
-            font-family: 'Inter', 'Noto Sans TC', sans-serif;
-        }
-        .chat-scroll::-webkit-scrollbar {
-            width: 6px;
-        }
-        .chat-scroll::-webkit-scrollbar-track {
-            background: transparent;
-        }
-        .chat-scroll::-webkit-scrollbar-thumb {
-            background-color: rgba(160, 154, 188, 0.4);
-            border-radius: 9999px;
-        }
-        @keyframes subtle-bounce {
-            0%, 100% { transform: translateY(0); }
-            50% { transform: translateY(-3px); }
-        }
-        .lemon-bounce {
-            animation: subtle-bounce 3s infinite ease-in-out;
-        }
-        .recording-pulse {
-            animation: pulse-ring 1.5s infinite;
-        }
-        @keyframes pulse-ring {
-            0% { box-shadow: 0 0 0 0 rgba(244, 208, 104, 0.7); }
-            70% { box-shadow: 0 0 0 10px rgba(244, 208, 104, 0); }
-            100% { box-shadow: 0 0 0 0 rgba(244, 208, 104, 0); }
-        }
-        /* Markdown generated content styling */
-        .message-content p { margin-bottom: 0.5rem; }
-        .message-content p:last-child { margin-bottom: 0; }
-        .message-content ul, .message-content ol { padding-left: 1.25rem; margin-bottom: 0.5rem; }
-        .message-content ul { list-style-type: disc; }
-        .message-content ol { list-style-type: decimal; }
-        .message-content strong { font-weight: 600; color: inherit; }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chat Sour - 智慧路徑規劃、日曆與地圖助理</title>
+<script src="https://cdn.tailwindcss.com/3.4.1"></script>
+<script>
+tailwind.config = { darkMode: 'class', theme: { extend: { colors: { sour: {
+  purple: '#A09ABC', light: '#E1DEE9', bgLight: '#F7F5FA', lemon: '#F4D068',
+  lemonHover: '#E5C055', darkBg: '#181622', darkCard: '#242034', darkText: '#E6E4EE'
+} } } } };
+</script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.0/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
+<style>
+  :root { --chat-font-size: 15px; }
+  body { font-family: 'Inter', 'Noto Sans TC', sans-serif; }
+  #chatContainer, #userInput { font-size: var(--chat-font-size); }
+  .chat-scroll::-webkit-scrollbar { width: 6px; }
+  .chat-scroll::-webkit-scrollbar-track { background: transparent; }
+  .chat-scroll::-webkit-scrollbar-thumb { background-color: rgba(160,154,188,.4); border-radius: 9999px; }
+  @keyframes subtle-bounce { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+  .lemon-bounce { animation: subtle-bounce 3s infinite ease-in-out; }
+  .recording-pulse { animation: pulse-ring 1.5s infinite; }
+  @keyframes pulse-ring {
+    0% { box-shadow: 0 0 0 0 rgba(244,208,104,.7); }
+    70% { box-shadow: 0 0 0 10px rgba(244,208,104,0); }
+    100% { box-shadow: 0 0 0 0 rgba(244,208,104,0); }
+  }
+  .message-content p { margin-bottom: .5rem; }
+  .message-content p:last-child { margin-bottom: 0; }
+  .message-content ul, .message-content ol { padding-left: 1.25rem; margin-bottom: .5rem; }
+  .message-content ul { list-style-type: disc; }
+  .message-content ol { list-style-type: decimal; }
+  .message-content strong { font-weight: 600; color: inherit; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+</style>
 </head>
 <body class="h-[100dvh] bg-[#F7F5FA] dark:bg-[#181622] text-gray-800 dark:text-[#E6E4EE] transition-colors duration-200 flex flex-col md:flex-row overflow-hidden">
 
-    <!-- Left Sidebar (Desktop Branding & Settings) -->
-    <aside class="hidden md:flex md:w-80 lg:w-96 bg-[#E1DEE9] dark:bg-[#242034] p-6 flex-col justify-between border-r border-[#A09ABC]/20 shadow-sm z-10">
-        <div>
-            <!-- Desktop Header & Avatar -->
-            <div class="flex items-center gap-4 mb-6">
-                <div class="w-16 h-16 rounded-full bg-[#F4D068] flex items-center justify-center shadow-md relative lemon-bounce flex-shrink-0 border-2 border-white dark:border-gray-700">
-                    <svg width="46" height="46" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <ellipse cx="50" cy="52" rx="42" ry="36" fill="#F4D068" />
-                        <path d="M7 52 C3 48 3 56 7 52 Z" fill="#F4D068" />
-                        <path d="M93 52 C97 48 97 56 93 52 Z" fill="#F4D068" />
-                        <path d="M48 16 Q52 4 64 8 Q56 20 48 16 Z" fill="#7CB342" />
-                        <circle cx="38" cy="48" r="3.5" fill="#2C2C2C" />
-                        <circle cx="62" cy="48" r="3.5" fill="#2C2C2C" />
-                        <ellipse cx="32" cy="54" rx="4" ry="2.5" fill="#F08080" opacity="0.6" />
-                        <ellipse cx="68" cy="54" rx="4" ry="2.5" fill="#F08080" opacity="0.6" />
-                        <path d="M 46 54 Q 50 58 54 54" stroke="#2C2C2C" stroke-width="2.5" stroke-linecap="round" fill="none" />
-                    </svg>
-                    <span class="absolute bottom-0 right-0 w-4 h-4 bg-green-500 border-2 border-white rounded-full"></span>
-                </div>
-                <div>
-                    <h1 class="text-2xl font-bold text-[#4A4458] dark:text-purple-200 tracking-wide">CHAT SOUR</h1>
-                    <p class="text-xs text-gray-600 dark:text-gray-400 font-medium">日常行程安排與日曆助理</p>
-                </div>
-            </div>
-
-            <div class="bg-white/60 dark:bg-black/25 backdrop-blur-sm p-4 rounded-xl mb-6 text-sm leading-relaxed border border-white/40 dark:border-gray-700/50">
-                <p class="font-semibold text-[#A09ABC] dark:text-purple-300 mb-1 flex items-center gap-2">
-                    <i class="fa-solid fa-lemon text-[#F4D068]"></i> 關於助理 Sour
-                </p>
-                <p class="text-gray-600 dark:text-gray-300 text-xs">
-                    我是理性又貼心的檸檬助理 **Sour**！不僅能幫您規劃行程，還能一鍵將排程同步至 Google 日曆。
-                </p>
-            </div>
-
-            <!-- Global Controls Panel -->
-            <div class="space-y-4">
-                <h3 class="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">偏好與日曆捷徑</h3>
-                
-                <!-- Calendar Quick Link Button -->
-                <a href="https://calendar.google.com" target="_blank" class="w-full flex items-center justify-center gap-2 bg-[#F4D068] hover:bg-[#E5C055] text-gray-900 font-semibold py-2 px-3 rounded-lg text-xs transition shadow-sm">
-                    <i class="fa-regular fa-calendar-days"></i> 開啟 Google 日曆總覽
-                </a>
-
-                <!-- Language Selector -->
-                <div class="flex items-center justify-between text-sm bg-white/40 dark:bg-black/30 p-2.5 rounded-lg">
-                    <label class="flex items-center gap-2 text-gray-700 dark:text-gray-300">
-                        <i class="fa-solid fa-globe text-[#A09ABC]"></i> 回覆語言
-                    </label>
-                    <select id="languageSelect" onchange="changeLanguage()" class="bg-white dark:bg-gray-800 text-xs font-medium px-2 py-1.5 rounded border border-gray-300 dark:border-gray-600 outline-none focus:ring-2 focus:ring-[#A09ABC]">
-                        <option value="繁體中文">繁體中文</option>
-                        <option value="English">English</option>
-                        <option value="日本語">日本語</option>
-                        <option value="한국어">한국어</option>
-                    </select>
-                </div>
-
-                <!-- Dark / Light Mode -->
-                <div class="flex items-center justify-between text-sm bg-white/40 dark:bg-black/30 p-2.5 rounded-lg">
-                    <span class="flex items-center gap-2 text-gray-700 dark:text-gray-300">
-                        <i class="fa-solid fa-moon text-[#A09ABC]" id="themeIcon"></i> 深色模式
-                    </span>
-                    <button onclick="toggleDarkMode()" class="relative inline-flex h-6 w-11 items-center rounded-full bg-gray-300 dark:bg-[#A09ABC] transition-colors focus:outline-none">
-                        <span id="themeToggleBall" class="inline-block h-4 w-4 transform rounded-full bg-white transition-transform translate-x-1 dark:translate-x-6"></span>
-                    </button>
-                </div>
-
-                <!-- Font Size Adjustment -->
-                <div class="flex items-center justify-between text-sm bg-white/40 dark:bg-black/30 p-2.5 rounded-lg">
-                    <span class="flex items-center gap-2 text-gray-700 dark:text-gray-300">
-                        <i class="fa-solid fa-font text-[#A09ABC]"></i> 文字大小
-                    </span>
-                    <div class="flex items-center gap-1 bg-white dark:bg-gray-800 rounded border border-gray-300 dark:border-gray-600 p-0.5">
-                        <button onclick="adjustFontSize(-1)" class="w-7 h-6 flex items-center justify-center text-xs hover:bg-gray-100 dark:hover:bg-gray-700 rounded" title="縮小">A-</button>
-                        <button onclick="resetFontSize()" class="px-1.5 h-6 text-xs hover:bg-gray-100 dark:hover:bg-gray-700 rounded" title="重置">重置</button>
-                        <button onclick="adjustFontSize(1)" class="w-7 h-6 flex items-center justify-center text-xs hover:bg-gray-100 dark:hover:bg-gray-700 rounded font-bold" title="放大">A+</button>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="text-center border-t border-gray-300/40 dark:border-gray-700 pt-3">
-            <p class="text-[11px] text-gray-500 dark:text-gray-400">
-                Chat Sour 整合 Google Calendar 快捷服務。
-            </p>
-        </div>
-    </aside>
-
-    <!-- Main Chat Window -->
-    <main class="flex-1 flex flex-col h-full bg-[#F7F5FA] dark:bg-[#181622] relative overflow-hidden">
-        
-        <!-- Mobile Header Bar -->
-        <header class="bg-[#E1DEE9] dark:bg-[#242034] p-3.5 px-4 border-b border-[#A09ABC]/20 flex items-center justify-between flex-shrink-0">
-            <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-full bg-[#F4D068] flex items-center justify-center shadow-sm relative flex-shrink-0">
-                    <svg width="30" height="30" viewBox="0 0 100 100" fill="none">
-                        <ellipse cx="50" cy="52" rx="42" ry="36" fill="#F4D068" />
-                        <path d="M48 16 Q52 4 64 8 Q56 20 48 16 Z" fill="#7CB342" />
-                        <circle cx="38" cy="48" r="3.5" fill="#2C2C2C" />
-                        <circle cx="62" cy="48" r="3.5" fill="#2C2C2C" />
-                        <path d="M 46 54 Q 50 58 54 54" stroke="#2C2C2C" stroke-width="2.5" stroke-linecap="round" fill="none" />
-                    </svg>
-                </div>
-                <div>
-                    <h2 class="font-bold text-gray-800 dark:text-white text-base leading-tight">Chat Sour</h2>
-                    <p class="text-[11px] text-gray-500 dark:text-gray-400">日常行程與日曆助理</p>
-                </div>
-            </div>
-
-            <div class="flex items-center gap-2 md:hidden">
-                <a href="https://calendar.google.com" target="_blank" class="p-2 text-gray-600 dark:text-gray-300 rounded-full hover:bg-black/5 dark:hover:bg-white/10" title="開啟 Google 日曆">
-                    <i class="fa-regular fa-calendar-days text-sm"></i>
-                </a>
-                <button onclick="toggleDarkMode()" class="p-2 text-gray-600 dark:text-gray-300 rounded-full hover:bg-black/5 dark:hover:bg-white/10" title="切換主題">
-                    <i class="fa-solid fa-circle-half-stroke" id="mobileThemeIcon"></i>
-                </button>
-                <button onclick="openMobileMenu()" class="p-2 text-gray-600 dark:text-gray-300 rounded-full hover:bg-black/5 dark:hover:bg-white/10" title="選單設定">
-                    <i class="fa-solid fa-sliders"></i>
-                </button>
-            </div>
-        </header>
-
-        <!-- System Status Bar -->
-        <div id="statusBar" class="bg-[#A09ABC]/10 dark:bg-purple-900/20 text-[#A09ABC] dark:text-purple-300 px-4 py-1.5 text-xs text-center border-b border-[#A09ABC]/10 flex items-center justify-center gap-2 transition-all">
-            <span class="w-2 h-2 rounded-full bg-green-500 inline-block" id="statusDot"></span>
-            <span id="statusText">系統就緒 (支援日曆一鍵同步)</span>
-        </div>
-
-        <!-- Chat Messages Container -->
-        <div id="chatContainer" class="flex-1 overflow-y-auto p-4 md:p-6 space-y-4 chat-scroll text-sm" style="font-size: 15px;">
-            
-            <!-- Quick Prompts Buttons -->
-            <div id="quickButtonsContainer" class="flex flex-wrap gap-2 my-2 justify-center transition-all duration-300">
-                <button onclick="sendQuickMessage('【一日遊行程規劃】請幫我規劃台北陽明山加士林夜市一日遊，並產生加入日曆按鈕')" class="bg-white dark:bg-[#242034] text-[#A09ABC] dark:text-purple-300 border border-[#A09ABC]/30 hover:bg-[#E1DEE9]/50 dark:hover:bg-purple-900/30 px-3 py-1.5 rounded-full text-xs font-medium transition shadow-sm flex items-center gap-1.5">
-                    <i class="fa-solid fa-compass text-[#F4D068]"></i> 【一日遊行程規劃】
-                </button>
-                <button onclick="sendQuickMessage('【商務會議時間折衷】團隊有兩派時間意見，請幫忙協調時間衝突')" class="bg-white dark:bg-[#242034] text-[#A09ABC] dark:text-purple-300 border border-[#A09ABC]/30 hover:bg-[#E1DEE9]/50 dark:hover:bg-purple-900/30 px-3 py-1.5 rounded-full text-xs font-medium transition shadow-sm flex items-center gap-1.5">
-                    <i class="fa-solid fa-handshake text-[#F4D068]"></i> 【商務會議時間折衷】
-                </button>
-                <button onclick="sendQuickMessage('【新增行事曆範例】幫我在明天下午兩點安排「專案檢討會議」')" class="bg-white dark:bg-[#242034] text-[#A09ABC] dark:text-purple-300 border border-[#A09ABC]/30 hover:bg-[#E1DEE9]/50 dark:hover:bg-purple-900/30 px-3 py-1.5 rounded-full text-xs font-medium transition shadow-sm flex items-center gap-1.5">
-                    <i class="fa-regular fa-calendar-plus text-[#F4D068]"></i> 【新增行事曆範例】
-                </button>
-            </div>
-
-            <!-- Initial Greeting Message -->
-            <div class="flex items-start gap-3 msg-assistant">
-                <div class="w-9 h-9 rounded-full bg-[#F4D068] flex items-center justify-center shadow-sm flex-shrink-0 mt-0.5">
-                    <svg width="24" height="24" viewBox="0 0 100 100" fill="none">
-                        <ellipse cx="50" cy="52" rx="42" ry="36" fill="#F4D068" />
-                        <path d="M48 16 Q52 4 64 8 Q56 20 48 16 Z" fill="#7CB342" />
-                        <circle cx="38" cy="48" r="3.5" fill="#2C2C2C" />
-                        <circle cx="62" cy="48" r="3.5" fill="#2C2C2C" />
-                        <path d="M 46 54 Q 50 58 54 54" stroke="#2C2C2C" stroke-width="2.5" stroke-linecap="round" fill="none" />
-                    </svg>
-                </div>
-                <div class="group relative max-w-[85%] md:max-w-[75%] bg-white dark:bg-[#242034] p-3.5 rounded-2xl rounded-tl-none shadow-sm border border-gray-100 dark:border-gray-700/50">
-                    <div class="font-bold text-xs text-[#A09ABC] dark:text-purple-300 mb-1 flex items-center justify-between">
-                        <span>Sour</span>
-                    </div>
-                    <div class="message-content leading-relaxed text-gray-800 dark:text-gray-200">
-                        哈囉！我是您的行程助理 Sour。您可以告訴我你想安排的活動，我除了幫您規劃外，還能一鍵幫您產生 **Google 日曆建立事件** 的按鈕喔！
-                    </div>
-                    <div class="mt-2 pt-1 border-t border-gray-100 dark:border-gray-700/40 flex items-center justify-end gap-2 text-xs text-gray-400">
-                        <button onclick="copyText(this, '哈囉！我是您的行程助理 Sour。您可以告訴我你想安排的活動，我除了幫您規劃外，還能一鍵幫您產生 Google 日曆建立事件的按鈕喔！')" class="hover:text-[#A09ABC] p-1" title="複製內容">
-                            <i class="fa-regular fa-copy"></i>
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-        </div>
-
-        <!-- Attachment Preview Bar -->
-        <div id="attachmentBar" class="hidden px-4 py-2 bg-[#E1DEE9]/40 dark:bg-gray-800/60 border-t border-gray-200 dark:border-gray-700 flex items-center justify-between">
-            <div class="flex items-center gap-2 overflow-hidden">
-                <i class="fa-solid fa-paperclip text-[#A09ABC]"></i>
-                <span id="attachmentName" class="text-xs truncate text-gray-700 dark:text-gray-300 font-medium">filename.png</span>
-            </div>
-            <button onclick="removeAttachment()" class="text-gray-400 hover:text-red-500 text-xs p-1">
-                <i class="fa-solid fa-xmark"></i>
-            </button>
-        </div>
-
-        <!-- Input Area -->
-        <div class="p-3 md:p-4 bg-white dark:bg-[#242034] border-t border-gray-200/80 dark:border-gray-700/60 shadow-lg flex-shrink-0">
-            <form id="chatForm" onsubmit="handleSend(event)" class="max-w-4xl mx-auto space-y-2">
-                <div class="flex items-end gap-2 bg-[#F7F5FA] dark:bg-[#181622] p-2 rounded-xl border border-gray-200 dark:border-gray-700 focus-within:border-[#A09ABC] transition">
-                    
-                    <label class="p-2 text-gray-400 hover:text-[#A09ABC] dark:hover:text-purple-300 cursor-pointer transition flex-shrink-0" title="上傳行程截圖或文件">
-                        <i class="fa-solid fa-paperclip text-lg"></i>
-                        <input type="file" id="fileInput" onchange="handleFileSelect(event)" accept="image/*,.pdf,.txt" class="hidden">
-                    </label>
-
-                    <textarea id="userInput" rows="1" placeholder="輸入行程需求，例如：明天下午三點開會..." onkeydown="handleKeyDown(event)" class="w-full bg-transparent outline-none resize-none text-gray-800 dark:text-gray-200 text-sm max-h-32 py-1.5 px-1"></textarea>
-
-                    <button type="button" id="micBtn" onclick="toggleVoiceInput()" class="p-2 text-gray-400 hover:text-[#F4D068] transition flex-shrink-0" title="語音輸入">
-                        <i class="fa-solid fa-microphone text-lg" id="micIcon"></i>
-                    </button>
-
-                    <button type="submit" id="sendBtn" class="bg-[#A09ABC] hover:bg-[#8F89AD] text-white p-2.5 rounded-lg transition flex-shrink-0 shadow-sm flex items-center justify-center w-10 h-10">
-                        <i class="fa-solid fa-paper-plane text-sm"></i>
-                    </button>
-                </div>
-            </form>
-        </div>
-    </main>
-
-    <!-- Mobile Settings Modal -->
-    <div id="mobileMenuModal" class="fixed inset-0 bg-black/50 z-50 hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
-        <div class="bg-white dark:bg-[#242034] w-full max-w-md rounded-t-2xl sm:rounded-2xl p-5 space-y-4">
-            <div class="flex items-center justify-between border-b pb-3 border-gray-200 dark:border-gray-700">
-                <h3 class="font-bold text-gray-800 dark:text-white">系統設定與日曆捷徑</h3>
-                <button onclick="closeMobileMenu()" class="text-gray-400 hover:text-gray-600"><i class="fa-solid fa-xmark text-lg"></i></button>
-            </div>
-            
-            <div class="space-y-3">
-                <a href="https://calendar.google.com" target="_blank" class="w-full flex items-center justify-center gap-2 bg-[#F4D068] text-gray-900 font-semibold py-2.5 px-3 rounded-lg text-xs">
-                    <i class="fa-regular fa-calendar-days"></i> 開啟 Google 日曆
-                </a>
-
-                <div class="flex items-center justify-between text-sm">
-                    <span class="text-gray-700 dark:text-gray-300">回覆語言</span>
-                    <select id="mobileLanguageSelect" onchange="changeLanguage(this.value)" class="bg-gray-100 dark:bg-gray-800 text-xs p-2 rounded text-gray-800 dark:text-white">
-                        <option value="繁體中文">繁體中文</option>
-                        <option value="English">English</option>
-                        <option value="日本語">日本語</option>
-                        <option value="한국어">한국어</option>
-                    </select>
-                </div>
-
-                <div class="flex items-center justify-between text-sm">
-                    <span class="text-gray-700 dark:text-gray-300">文字大小控制</span>
-                    <div class="flex items-center gap-1">
-                        <button onclick="adjustFontSize(-1)" class="px-2 py-1 bg-gray-100 dark:bg-gray-700 rounded">A-</button>
-                        <button onclick="resetFontSize()" class="px-2 py-1 bg-gray-100 dark:bg-gray-700 rounded text-xs">重置</button>
-                        <button onclick="adjustFontSize(1)" class="px-2 py-1 bg-gray-100 dark:bg-gray-700 rounded font-bold">A+</button>
-                    </div>
-                </div>
-            </div>
-
-            <button onclick="closeMobileMenu()" class="w-full py-2.5 bg-[#A09ABC] text-white rounded-lg font-medium text-sm">完成</button>
-        </div>
+<aside class="hidden md:flex md:w-80 lg:w-96 bg-[#E1DEE9] dark:bg-[#242034] p-6 flex-col justify-between border-r border-[#A09ABC]/20 shadow-sm z-10">
+  <div>
+    <div class="flex items-center gap-4 mb-6">
+      <div class="w-16 h-16 rounded-full bg-[#F4D068] flex items-center justify-center shadow-md relative lemon-bounce flex-shrink-0 border-2 border-white dark:border-gray-700">
+        <svg width="46" height="46" viewBox="0 0 100 100" fill="none"><ellipse cx="50" cy="52" rx="42" ry="36" fill="#F4D068"/><path d="M48 16 Q52 4 64 8 Q56 20 48 16 Z" fill="#7CB342"/><circle cx="38" cy="48" r="3.5" fill="#2C2C2C"/><circle cx="62" cy="48" r="3.5" fill="#2C2C2C"/><ellipse cx="32" cy="54" rx="4" ry="2.5" fill="#F08080" opacity="0.6"/><ellipse cx="68" cy="54" rx="4" ry="2.5" fill="#F08080" opacity="0.6"/><path d="M 46 54 Q 50 58 54 54" stroke="#2C2C2C" stroke-width="2.5" stroke-linecap="round" fill="none"/></svg>
+        <span class="absolute bottom-0 right-0 w-4 h-4 bg-green-500 border-2 border-white rounded-full"></span>
+      </div>
+      <div>
+        <h1 class="text-2xl font-bold text-[#4A4458] dark:text-purple-200 tracking-wide">CHAT SOUR</h1>
+        <p class="text-xs text-gray-600 dark:text-gray-400 font-medium">智慧路徑規劃、日曆與地圖助理</p>
+      </div>
     </div>
+    <div class="bg-white/60 dark:bg-black/25 backdrop-blur-sm p-4 rounded-xl mb-6 text-sm leading-relaxed border border-white/40 dark:border-gray-700/50">
+      <p class="font-semibold text-[#A09ABC] dark:text-purple-300 mb-1 flex items-center gap-2"><i class="fa-solid fa-lemon text-[#F4D068]"></i> 智慧導航與行程助理</p>
+      <p class="text-gray-600 dark:text-gray-300 text-xs">只要在對話中提到<strong>出發地</strong>與<strong>目的地</strong>，我會自動分析最順利路徑、推薦選項，並產生一鍵導航與日曆卡片！</p>
+    </div>
+    <div class="space-y-4">
+      <h3 class="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">偏好與快捷工具</h3>
+      <div class="grid grid-cols-2 gap-2">
+        <a href="https://calendar.google.com" target="_blank" rel="noopener" class="flex items-center justify-center gap-1.5 bg-[#F4D068] hover:bg-[#E5C055] text-gray-900 font-semibold py-2 px-2.5 rounded-lg text-xs transition shadow-sm"><i class="fa-regular fa-calendar-days"></i> Google 日曆</a>
+        <a href="https://www.google.com/maps" target="_blank" rel="noopener" class="flex items-center justify-center gap-1.5 bg-white/80 dark:bg-gray-800 hover:bg-white dark:hover:bg-gray-700 text-gray-800 dark:text-gray-200 font-semibold py-2 px-2.5 rounded-lg text-xs transition shadow-sm border border-[#A09ABC]/30"><i class="fa-solid fa-map-location-dot text-[#A09ABC]"></i> Google 地圖</a>
+      </div>
+      <div class="flex items-center justify-between text-sm bg-white/40 dark:bg-black/30 p-2.5 rounded-lg">
+        <label for="languageSelect" class="flex items-center gap-2 text-gray-700 dark:text-gray-300"><i class="fa-solid fa-globe text-[#A09ABC]"></i> 回覆語言</label>
+        <select id="languageSelect" class="bg-white dark:bg-gray-800 text-xs font-medium px-2 py-1.5 rounded border border-gray-300 dark:border-gray-600 outline-none focus:ring-2 focus:ring-[#A09ABC]">
+          <option value="繁體中文">繁體中文</option><option value="English">English</option><option value="日本語">日本語</option><option value="한국어">한국어</option>
+        </select>
+      </div>
+      <div class="flex items-center justify-between text-sm bg-white/40 dark:bg-black/30 p-2.5 rounded-lg">
+        <span class="flex items-center gap-2 text-gray-700 dark:text-gray-300"><i class="fa-solid fa-moon text-[#A09ABC]" id="themeIcon"></i> 深色模式</span>
+        <button id="themeToggle" aria-label="切換深色模式" class="relative inline-flex h-6 w-11 items-center rounded-full bg-gray-300 dark:bg-[#A09ABC] transition-colors"><span class="inline-block h-4 w-4 transform rounded-full bg-white transition-transform translate-x-1 dark:translate-x-6"></span></button>
+      </div>
+      <div class="flex items-center justify-between text-sm bg-white/40 dark:bg-black/30 p-2.5 rounded-lg">
+        <span class="flex items-center gap-2 text-gray-700 dark:text-gray-300"><i class="fa-solid fa-font text-[#A09ABC]"></i> 文字大小</span>
+        <div class="flex items-center gap-1 bg-white dark:bg-gray-800 rounded border border-gray-300 dark:border-gray-600 p-0.5">
+          <button data-font="-1" class="w-7 h-6 flex items-center justify-center text-xs hover:bg-gray-100 dark:hover:bg-gray-700 rounded">A-</button>
+          <button data-font="0" class="px-1.5 h-6 text-xs hover:bg-gray-100 dark:hover:bg-gray-700 rounded">重置</button>
+          <button data-font="1" class="w-7 h-6 flex items-center justify-center text-xs hover:bg-gray-100 dark:hover:bg-gray-700 rounded font-bold">A+</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="text-center border-t border-gray-300/40 dark:border-gray-700 pt-3">
+    <p class="text-[11px] text-gray-500 dark:text-gray-400">Chat Sour 自動辨識起訖點與推薦路線。實際路線與時間以 Google 地圖為準。</p>
+  </div>
+</aside>
 
-    <!-- JavaScript Application Logic -->
-    <script>
-        const CHATPDF_API_KEY = "sec_CPcvxuI0ATlAAZQwWjPpgCVTlU01wZD8";
-        const CHATPDF_SOURCE_ID = "cha_8SGKJ5dGjWQT9OnD13vKN";
-        const API_URL = "https://api.chatpdf.com/v1/chats/message";
-        const ERROR_FALLBACK_PROMPT = "相關問題或系統異常，請稍後再試或電洽客服！";
+<main class="flex-1 flex flex-col h-full bg-[#F7F5FA] dark:bg-[#181622] relative overflow-hidden">
+  <header class="bg-[#E1DEE9] dark:bg-[#242034] p-3.5 px-4 border-b border-[#A09ABC]/20 flex items-center justify-between flex-shrink-0">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-full bg-[#F4D068] flex items-center justify-center shadow-sm flex-shrink-0">
+        <svg width="30" height="30" viewBox="0 0 100 100" fill="none"><ellipse cx="50" cy="52" rx="42" ry="36" fill="#F4D068"/><path d="M48 16 Q52 4 64 8 Q56 20 48 16 Z" fill="#7CB342"/><circle cx="38" cy="48" r="3.5" fill="#2C2C2C"/><circle cx="62" cy="48" r="3.5" fill="#2C2C2C"/><path d="M 46 54 Q 50 58 54 54" stroke="#2C2C2C" stroke-width="2.5" stroke-linecap="round" fill="none"/></svg>
+      </div>
+      <div>
+        <h2 class="font-bold text-gray-800 dark:text-white text-base leading-tight">Chat Sour</h2>
+        <p class="text-[11px] text-gray-500 dark:text-gray-400">智慧導航、行程與日曆助理</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-1.5 md:hidden">
+      <a href="https://www.google.com/maps" target="_blank" rel="noopener" aria-label="開啟 Google 地圖" class="p-2 text-gray-600 dark:text-gray-300 rounded-full"><i class="fa-solid fa-map-location-dot text-sm"></i></a>
+      <a href="https://calendar.google.com" target="_blank" rel="noopener" aria-label="開啟 Google 日曆" class="p-2 text-gray-600 dark:text-gray-300 rounded-full"><i class="fa-regular fa-calendar-days text-sm"></i></a>
+      <button id="mobileThemeToggle" aria-label="切換主題" class="p-2 text-gray-600 dark:text-gray-300 rounded-full"><i class="fa-solid fa-moon" id="mobileThemeIcon"></i></button>
+      <button id="openMenuBtn" aria-label="選單設定" class="p-2 text-gray-600 dark:text-gray-300 rounded-full"><i class="fa-solid fa-sliders"></i></button>
+    </div>
+  </header>
 
-        let currentLanguage = "繁體中文";
-        let messageHistory = [];
-        let currentFontSize = 15;
-        let isRecording = false;
-        let recognition = null;
-        let attachedFile = null;
+  <div class="bg-[#A09ABC]/10 dark:bg-purple-900/20 text-[#A09ABC] dark:text-purple-300 px-4 py-1.5 text-xs text-center border-b border-[#A09ABC]/10 flex items-center justify-center gap-2">
+    <span class="w-2 h-2 rounded-full bg-green-500 inline-block" id="statusDot"></span>
+    <span id="statusText">系統就緒（自動偵測出發地、目的地與最順利路徑）</span>
+  </div>
 
-        // Auto resize textarea
-        const userInput = document.getElementById('userInput');
-        userInput.addEventListener('input', function() {
-            this.style.height = 'auto';
-            this.style.height = Math.min(this.scrollHeight, 120) + 'px';
-        });
+  <div id="chatContainer" class="flex-1 overflow-y-auto p-4 md:p-6 space-y-4 chat-scroll">
+    <div class="flex items-start gap-3 msg-assistant">
+      <div class="w-9 h-9 rounded-full bg-[#F4D068] flex items-center justify-center shadow-sm flex-shrink-0 mt-0.5">
+        <svg width="24" height="24" viewBox="0 0 100 100" fill="none"><ellipse cx="50" cy="52" rx="42" ry="36" fill="#F4D068"/><path d="M48 16 Q52 4 64 8 Q56 20 48 16 Z" fill="#7CB342"/><circle cx="38" cy="48" r="3.5" fill="#2C2C2C"/><circle cx="62" cy="48" r="3.5" fill="#2C2C2C"/><path d="M 46 54 Q 50 58 54 54" stroke="#2C2C2C" stroke-width="2.5" stroke-linecap="round" fill="none"/></svg>
+      </div>
+      <div class="group relative max-w-[85%] md:max-w-[75%] bg-white dark:bg-[#242034] p-3.5 rounded-2xl rounded-tl-none shadow-sm border border-gray-100 dark:border-gray-700/50">
+        <div class="font-bold text-xs text-[#A09ABC] dark:text-purple-300 mb-1">Sour</div>
+        <div class="message-content leading-relaxed text-gray-800 dark:text-gray-200">哈囉！請告訴我您的<strong>出發地</strong>與<strong>目的地</strong>（有想順路停靠的點、或出發日期時間也可以一起說喔！），我會分析<strong>最順利的路徑</strong>、提供<strong>交通與順路推薦選項</strong>，並產生一鍵開啟 Google 地圖導航的專屬卡片！</div>
+      </div>
+    </div>
+  </div>
 
-        function handleKeyDown(e) {
-            if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
-                document.getElementById('chatForm').dispatchEvent(new Event('submit'));
-            }
-        }
+  <div id="quickButtonsContainer" class="flex flex-wrap gap-2 px-4 py-2 justify-center flex-shrink-0"></div>
 
-        // Initialize Speech Recognition
-        if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
-            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-            recognition = new SpeechRecognition();
-            recognition.continuous = false;
-            recognition.interimResults = false;
-            recognition.lang = 'zh-TW';
+  <div id="attachmentBar" class="hidden px-4 py-2 bg-[#E1DEE9]/40 dark:bg-gray-800/60 border-t border-gray-200 dark:border-gray-700 flex items-center justify-between">
+    <div class="flex items-center gap-2 overflow-hidden">
+      <img id="attachmentThumb" class="hidden w-10 h-10 object-cover rounded" alt="附件預覽">
+      <i class="fa-solid fa-paperclip text-[#A09ABC]" id="attachmentIcon"></i>
+      <span id="attachmentName" class="text-xs truncate text-gray-700 dark:text-gray-300 font-medium"></span>
+    </div>
+    <button id="removeAttachmentBtn" aria-label="移除附件" class="text-gray-400 hover:text-red-500 text-xs p-1"><i class="fa-solid fa-xmark"></i></button>
+  </div>
 
-            recognition.onstart = function() {
-                isRecording = true;
-                updateStatus("請開始講話...", "recording");
-                document.getElementById('micIcon').className = "fa-solid fa-microphone-slash text-red-500";
-                document.getElementById('micBtn').classList.add('recording-pulse');
-            };
+  <div class="p-3 md:p-4 bg-white dark:bg-[#242034] border-t border-gray-200/80 dark:border-gray-700/60 shadow-lg flex-shrink-0">
+    <form id="chatForm" class="max-w-4xl mx-auto">
+      <div class="flex items-end gap-2 bg-[#F7F5FA] dark:bg-[#181622] p-2 rounded-xl border border-gray-200 dark:border-gray-700 focus-within:border-[#A09ABC] transition">
+        <label class="p-2 text-gray-400 hover:text-[#A09ABC] cursor-pointer flex-shrink-0" title="上傳文字檔（圖片僅預覽，Sour 尚無法辨識圖片內容）">
+          <i class="fa-solid fa-paperclip text-lg"></i>
+          <input type="file" id="fileInput" accept="image/*,.pdf,.txt" class="hidden">
+        </label>
+        <textarea id="userInput" rows="1" placeholder="例如：從捷運中山站出發，想去大稻埕碼頭和寧夏夜市..." class="w-full bg-transparent outline-none resize-none text-gray-800 dark:text-gray-200 max-h-32 py-1.5 px-1"></textarea>
+        <button type="button" id="micBtn" aria-label="語音輸入" class="p-2 text-gray-400 hover:text-[#F4D068] flex-shrink-0"><i class="fa-solid fa-microphone text-lg" id="micIcon"></i></button>
+        <button type="submit" id="sendBtn" aria-label="送出" class="bg-[#A09ABC] hover:bg-[#8F89AD] text-white p-2.5 rounded-lg flex-shrink-0 shadow-sm flex items-center justify-center w-10 h-10"><i class="fa-solid fa-paper-plane text-sm"></i></button>
+      </div>
+    </form>
+  </div>
+</main>
 
-            recognition.onresult = function(event) {
-                const transcript = event.results[0][0].transcript;
-                userInput.value = transcript;
-                updateStatus("語音辨識完成，自動傳送中...", "ready");
-                setTimeout(() => {
-                    handleSend(new Event('submit'));
-                }, 400);
-            };
+<div id="mobileMenuModal" class="fixed inset-0 bg-black/50 z-50 hidden flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true">
+  <div class="bg-white dark:bg-[#242034] w-full max-w-md rounded-t-2xl sm:rounded-2xl p-5 space-y-4">
+    <div class="flex items-center justify-between border-b pb-3 border-gray-200 dark:border-gray-700">
+      <h3 class="font-bold text-gray-800 dark:text-white">系統設定與快捷工具</h3>
+      <button id="closeMenuBtn" aria-label="關閉" class="text-gray-400"><i class="fa-solid fa-xmark text-lg"></i></button>
+    </div>
+    <div class="space-y-3">
+      <div class="grid grid-cols-2 gap-2">
+        <a href="https://calendar.google.com" target="_blank" rel="noopener" class="flex items-center justify-center gap-1.5 bg-[#F4D068] text-gray-900 font-semibold py-2.5 px-3 rounded-lg text-xs"><i class="fa-regular fa-calendar-days"></i> Google 日曆</a>
+        <a href="https://www.google.com/maps" target="_blank" rel="noopener" class="flex items-center justify-center gap-1.5 bg-gray-100 dark:bg-gray-800 text-gray-800 dark:text-gray-200 font-semibold py-2.5 px-3 rounded-lg text-xs"><i class="fa-solid fa-map-location-dot text-[#A09ABC]"></i> Google 地圖</a>
+      </div>
+      <div class="flex items-center justify-between text-sm">
+        <label for="mobileLanguageSelect" class="text-gray-700 dark:text-gray-300">回覆語言</label>
+        <select id="mobileLanguageSelect" class="bg-gray-100 dark:bg-gray-800 text-xs p-2 rounded text-gray-800 dark:text-white">
+          <option value="繁體中文">繁體中文</option><option value="English">English</option><option value="日本語">日本語</option><option value="한국어">한국어</option>
+        </select>
+      </div>
+      <div class="flex items-center justify-between text-sm">
+        <span class="text-gray-700 dark:text-gray-300">深色模式</span>
+        <button id="mobileMenuThemeToggle" aria-label="切換深色模式" class="relative inline-flex h-6 w-11 items-center rounded-full bg-gray-300 dark:bg-[#A09ABC]"><span class="inline-block h-4 w-4 transform rounded-full bg-white transition-transform translate-x-1 dark:translate-x-6"></span></button>
+      </div>
+      <div class="flex items-center justify-between text-sm">
+        <span class="text-gray-700 dark:text-gray-300">文字大小控制</span>
+        <div class="flex items-center gap-1">
+          <button data-font="-1" class="px-2 py-1 bg-gray-100 dark:bg-gray-700 rounded">A-</button>
+          <button data-font="0" class="px-2 py-1 bg-gray-100 dark:bg-gray-700 rounded text-xs">重置</button>
+          <button data-font="1" class="px-2 py-1 bg-gray-100 dark:bg-gray-700 rounded font-bold">A+</button>
+        </div>
+      </div>
+    </div>
+    <button id="doneMenuBtn" class="w-full py-2.5 bg-[#A09ABC] text-white rounded-lg font-medium text-sm">完成</button>
+  </div>
+</div>
 
-            recognition.onerror = function() {
-                updateStatus("語音辨識失敗，請重試", "ready");
-                stopVoiceInput();
-            };
+<script>
+'use strict';
+/* ============================================================
+   Chat Sour 修復版
+   - API 金鑰不再放前端：改呼叫自己的後端代理 /api/chat
+     （部署說明見 README.md，代理程式在 api/chat.js）
+   ============================================================ */
+const API_ENDPOINT = '/api/chat';   // 後端代理位置，不要在這裡放任何金鑰
+const REQUEST_TIMEOUT_MS = 30000;
 
-            recognition.onend = function() {
-                stopVoiceInput();
-            };
-        } else {
-            document.getElementById('micBtn').style.display = 'none';
-        }
+// === PURE FUNCTIONS START（可獨立測試的純函式）===
+const MODE_MAP = {
+  transit: 'transit', driving: 'driving', walking: 'walking', bicycling: 'bicycling',
+  '大眾運輸': 'transit', '大眾交通': 'transit', '捷運': 'transit', '公車': 'transit', '火車': 'transit',
+  '開車': 'driving', '自駕': 'driving', '計程車': 'driving', '騎車': 'driving',
+  '走路': 'walking', '步行': 'walking', '徒步': 'walking',
+  '腳踏車': 'bicycling', '自行車': 'bicycling', '單車': 'bicycling'
+};
+function normalizeMode(m) {
+  if (!m) return 'transit';
+  return MODE_MAP[String(m).trim().toLowerCase()] || MODE_MAP[String(m).trim()] || 'transit';
+}
+function cleanPlace(s) {
+  if (!s) return '';
+  let t = String(s).trim();
+  t = t.replace(/^(我想|我要|想|要|打算|準備|順路|途中|晚上|中午|早上|下午|傍晚|先|再|然後|接著)+/, '');
+  t = t.replace(/(出發|開始|賞花|看花|吃晚餐|吃午餐|吃早餐|吃飯|吃東西|開會|逛街|走走|逛逛|玩|看電影|喝咖啡|辦事|上課|上班|回家|休息)+$/, '');
+  t = t.replace(/[，。；;、\s]+$/g, '').replace(/^[，。；;、\s]+/g, '');
+  return t.trim();
+}
+function splitStops(segment) {
+  // 「大稻埕碼頭和寧夏夜市」拆成兩個；「和平東路」這種和在開頭的不拆
+  const parts = [];
+  let rest = segment;
+  const m = rest.match(/^(.{3,}?)(?:和|與|及)(.{2,})$/);
+  if (m && !/^(平|安|平路)/.test(m[2])) { parts.push(m[1], m[2]); }
+  else parts.push(rest);
+  return parts.map(cleanPlace).filter(Boolean);
+}
+function heuristicRoute(userQuery) {
+  const q = String(userQuery || '');
+  let origin = '目前位置';
+  const om = q.match(/從\s*([^，,。；;]+?)(?:出發|開始|前往|去|到|往|，|,|。|；|;|$)/);
+  if (om) origin = cleanPlace(om[1]) || '目前位置';
+  const stops = [];
+  const re = /(?:再去|然後去|接著去|想去|要去|打算去|順路去|去|到|往)\s*([^，,。；;]+)/g;
+  let mm;
+  while ((mm = re.exec(q)) !== null) {
+    // 跳過出發地本身被「到」抓到的情況（例如「出發到101」的第一個到）
+    splitStops(mm[1]).forEach(p => { if (p && p !== origin && !stops.includes(p)) stops.push(p); });
+  }
+  if (!stops.length) return null;
+  return {
+    origin,
+    destination: stops[stops.length - 1],
+    waypoints: stops.slice(0, -1),
+    best_route_summary: [origin, ...stops].join(' ➔ '),
+    recommended_mode: 'transit',
+    options: [
+      { title: '最順利大眾運輸', mode: 'transit', desc: '避開塞車，準時抵達', waypoints: stops.slice(0, -1) },
+      { title: '自駕／計程車直達', mode: 'driving', desc: '點對點移動最輕鬆', waypoints: stops.slice(0, -1) }
+    ],
+    source: 'heuristic'
+  };
+}
+function normalizeRoute(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const origin = cleanPlace(raw.origin) || '目前位置';
+  const destination = cleanPlace(raw.destination);
+  if (!destination) return null;               // 缺目的地就不出卡片，不硬猜
+  let waypoints = raw.waypoints;
+  if (typeof waypoints === 'string') waypoints = waypoints.split(/[、,，|➔]/);
+  if (!Array.isArray(waypoints)) waypoints = [];
+  waypoints = waypoints.map(cleanPlace).filter(p => p && p !== origin && p !== destination);
+  let options = Array.isArray(raw.options) ? raw.options : [];
+  options = options.filter(o => o && typeof o === 'object').map(o => ({
+    title: String(o.title || '推薦方案'),
+    mode: normalizeMode(o.mode),
+    desc: String(o.desc || ''),
+    waypoints: Array.isArray(o.waypoints) ? o.waypoints.map(cleanPlace).filter(Boolean) : waypoints
+  }));
+  const start = raw.start_time && !isNaN(Date.parse(raw.start_time)) ? raw.start_time : null;
+  const end = raw.end_time && !isNaN(Date.parse(raw.end_time)) ? raw.end_time : null;
+  return {
+    origin, destination, waypoints,
+    best_route_summary: String(raw.best_route_summary || [origin, ...waypoints, destination].join(' ➔ ')),
+    recommended_mode: normalizeMode(raw.recommended_mode),
+    options, start_time: start, end_time: end, source: 'ai'
+  };
+}
+function tryParseJson(text) {
+  const candidates = [];
+  const fence = text.match(/```(?:json)?\s*([\s\S]*?)\s*```/gi);
+  if (fence) fence.forEach(f => candidates.push(f.replace(/```(?:json)?/gi, '').trim()));
+  const bare = text.match(/\{[\s\S]*"destination"[\s\S]*\}/);
+  if (bare) candidates.push(bare[0]);
+  for (let c of candidates) {
+    c = c.replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/,\s*([}\]])/g, '$1');
+    try { const v = JSON.parse(c); if (v && typeof v === 'object') return v; } catch (e) { /* 試下一個 */ }
+  }
+  return null;
+}
+const ROUTE_KEYWORDS = /(從|去|到|往|出發|目的地|路線|導航|怎麼走|怎麼去|交通|➔|->)/;
+function parseRouteData(rawReply, userQuery) {
+  let cleanMarkdown = String(rawReply || '');
+  const parsed = tryParseJson(cleanMarkdown);
+  if (parsed) cleanMarkdown = cleanMarkdown.replace(/```(?:json)?\s*[\s\S]*?\s*```/gi, '').trim();
+  let routeInfo = normalizeRoute(parsed);
+  if (!routeInfo && ROUTE_KEYWORDS.test(String(userQuery || ''))) {
+    routeInfo = heuristicRoute(userQuery);
+  }
+  return { cleanMarkdown, routeInfo };   // routeInfo 可能是 null：閒聊或抓不到地點就不出卡片
+}
+function buildGoogleMapsDirectionsUrl(routeInfo, overrideMode, overrideWaypoints) {
+  const params = new URLSearchParams({ api: '1' });
+  if (routeInfo.origin && routeInfo.origin !== '目前位置') params.append('origin', routeInfo.origin);
+  if (routeInfo.destination) params.append('destination', routeInfo.destination);
+  const wps = overrideWaypoints !== undefined ? overrideWaypoints : routeInfo.waypoints;
+  if (Array.isArray(wps) && wps.length) params.append('waypoints', wps.join('|'));
+  params.append('travelmode', normalizeMode(overrideMode || routeInfo.recommended_mode));
+  return 'https://www.google.com/maps/dir/?' + params.toString();
+}
+function buildCalendarUrl(routeInfo, detailsText) {
+  if (!routeInfo.start_time) return null;    // 沒抓到時間就不產生，避免存錯時間
+  const fmt = d => new Date(d).toISOString().replace(/[-:]|\.\d{3}/g, '');
+  const start = fmt(routeInfo.start_time);
+  const end = routeInfo.end_time ? fmt(routeInfo.end_time)
+    : fmt(new Date(Date.parse(routeInfo.start_time) + 2 * 60 * 60 * 1000));
+  const params = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: '行程：' + routeInfo.origin + ' ➔ ' + routeInfo.destination,
+    dates: start + '/' + end,
+    details: (detailsText || '').slice(0, 500),
+    location: routeInfo.destination
+  });
+  return 'https://calendar.google.com/calendar/render?' + params.toString();
+}
+// === PURE FUNCTIONS END ===
 
-        function toggleVoiceInput() {
-            if (!recognition) return;
-            if (isRecording) {
-                recognition.stop();
-                stopVoiceInput();
-            } else {
-                try {
-                    recognition.start();
-                } catch(err) {
-                    stopVoiceInput();
-                }
-            }
-        }
+const $ = id => document.getElementById(id);
+const esc = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const LANG_TO_SPEECH = { '繁體中文': 'zh-TW', 'English': 'en-US', '日本語': 'ja-JP', '한국어': 'ko-KR' };
 
-        function stopVoiceInput() {
-            isRecording = false;
-            document.getElementById('micIcon').className = "fa-solid fa-microphone text-lg";
-            document.getElementById('micBtn').classList.remove('recording-pulse');
-            updateStatus("系統就緒", "ready");
-        }
+let currentLanguage = localStorage.getItem('sour-language') || '繁體中文';
+let currentFontSize = parseInt(localStorage.getItem('sour-font') || '15', 10);
+let messageHistory = [];        // 只存乾淨文字，不存 JSON
+let isSending = false;
+let attachedFile = null;
+let attachedText = null;        // .txt 內容（真的讀進來）
+const copyRegistry = new Map(); // 複製按鈕用 id 查文字，不把內容塞進 onclick
+let copySeq = 0;
 
-        function handleFileSelect(e) {
-            const file = e.target.files[0];
-            if (file) {
-                attachedFile = file;
-                document.getElementById('attachmentName').innerText = file.name + ` (${(file.size / 1024).toFixed(1)} KB)`;
-                document.getElementById('attachmentBar').classList.remove('hidden');
-                updateStatus(`已載入附件：${file.name}`, "ready");
-            }
-        }
+function updateStatus(text, type) {
+  $('statusText').innerText = text;
+  $('statusDot').className = 'w-2 h-2 rounded-full inline-block ' +
+    (type === 'recording' ? 'bg-red-500 animate-ping' :
+     type === 'thinking' ? 'bg-yellow-500 animate-ping' : 'bg-green-500');
+}
+function nearBottom() {
+  const c = $('chatContainer');
+  return c.scrollHeight - c.scrollTop - c.clientHeight < 160;
+}
+function scrollToBottom(force) {
+  const c = $('chatContainer');
+  if (force || nearBottom()) c.scrollTop = c.scrollHeight;
+}
+function renderMarkdown(md) {
+  if (window.marked && window.DOMPurify) return DOMPurify.sanitize(marked.parse(md));
+  return '<p>' + esc(md).replace(/\n/g, '<br>') + '</p>';   // CDN 掛掉時的備援
+}
+function makeCopyButton(text, label) {
+  const id = 'copy-' + (++copySeq);
+  copyRegistry.set(id, text);
+  const btn = document.createElement('button');
+  btn.className = 'hover:text-[#A09ABC] p-1';
+  btn.title = '複製內容';
+  btn.innerHTML = '<i class="fa-regular fa-copy"></i>' + (label ? ' ' + esc(label) : '');
+  btn.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(copyRegistry.get(id)); }
+    catch (e) {
+      const ta = document.createElement('textarea');
+      ta.value = copyRegistry.get(id); document.body.appendChild(ta);
+      ta.select(); document.execCommand('copy'); ta.remove();
+    }
+    const orig = btn.innerHTML;
+    btn.innerHTML = '<i class="fa-solid fa-check text-green-500"></i> 已複製';
+    setTimeout(() => { btn.innerHTML = orig; }, 1500);
+  });
+  return btn;
+}
+const LEMON_SVG = '<svg width="24" height="24" viewBox="0 0 100 100" fill="none"><ellipse cx="50" cy="52" rx="42" ry="36" fill="#F4D068"/><path d="M48 16 Q52 4 64 8 Q56 20 48 16 Z" fill="#7CB342"/><circle cx="38" cy="48" r="3.5" fill="#2C2C2C"/><circle cx="62" cy="48" r="3.5" fill="#2C2C2C"/><path d="M 46 54 Q 50 58 54 54" stroke="#2C2C2C" stroke-width="2.5" stroke-linecap="round" fill="none"/></svg>';
 
-        function removeAttachment() {
-            attachedFile = null;
-            document.getElementById('fileInput').value = "";
-            document.getElementById('attachmentBar').classList.add('hidden');
-            updateStatus("附件已移除", "ready");
-        }
+function appendUserMessage(text) {
+  const div = document.createElement('div');
+  div.className = 'flex items-start justify-end gap-3 msg-user';
+  div.dataset.historyIndex = messageHistory.length;  // 供「修改」回滾
+  div.innerHTML =
+    '<div class="group relative max-w-[85%] md:max-w-[75%] bg-[#A09ABC] text-white p-3.5 rounded-2xl rounded-tr-none shadow-sm">' +
+      '<div class="font-bold text-xs text-purple-100 mb-1">您</div>' +
+      '<div class="message-content leading-relaxed whitespace-pre-wrap">' + esc(text) + '</div>' +
+      '<div class="action-bar mt-2 pt-1 border-t border-white/20 flex items-center justify-end gap-2 text-xs text-purple-100"></div>' +
+    '</div>';
+  const bar = div.querySelector('.action-bar');
+  const editBtn = document.createElement('button');
+  editBtn.className = 'hover:text-white p-1';
+  editBtn.innerHTML = '<i class="fa-solid fa-pen text-[10px]"></i> 修改';
+  editBtn.addEventListener('click', () => editUserMessage(div, text));
+  bar.appendChild(editBtn);
+  bar.appendChild(makeCopyButton(text));
+  $('chatContainer').appendChild(div);
+  scrollToBottom(true);
+  return div;
+}
+function editUserMessage(div, text) {
+  // 真的回滾：刪掉這則之後的所有訊息與歷史，避免新舊需求混在一起
+  const idx = parseInt(div.dataset.historyIndex, 10);
+  let node = div;
+  while (node) { const next = node.nextElementSibling; node.remove(); node = next; }
+  messageHistory = messageHistory.slice(0, idx);
+  $('userInput').value = text;
+  autoResize();
+  $('userInput').focus();
+}
+function appendBotThinking() {
+  const div = document.createElement('div');
+  div.className = 'flex items-start gap-3 msg-assistant';
+  div.innerHTML =
+    '<div class="w-9 h-9 rounded-full bg-[#F4D068] flex items-center justify-center shadow-sm flex-shrink-0 mt-0.5">' + LEMON_SVG + '</div>' +
+    '<div class="group relative max-w-[85%] md:max-w-[75%] bg-white dark:bg-[#242034] p-3.5 rounded-2xl rounded-tl-none shadow-sm border border-gray-100 dark:border-gray-700/50">' +
+      '<div class="font-bold text-xs text-[#A09ABC] dark:text-purple-300 mb-1">Sour</div>' +
+      '<div class="message-content leading-relaxed text-gray-500 dark:text-gray-400 flex items-center gap-2">' +
+        '<i class="fa-solid fa-circle-notch fa-spin text-[#F4D068]"></i> Sour 正在定位起訖點與分析最順利路徑...' +
+      '</div>' +
+    '</div>';
+  $('chatContainer').appendChild(div);
+  scrollToBottom(true);
+  return div;
+}
+function showBotError(div, userText) {
+  const bubble = div.querySelector('.group');
+  const content = div.querySelector('.message-content');
+  content.className = 'message-content leading-relaxed text-gray-800 dark:text-gray-200';
+  content.innerHTML = '<p>抱歉，剛剛連線出了點問題，沒有規劃成功。可以再試一次，或稍後再問我。</p>';
+  const bar = document.createElement('div');
+  bar.className = 'mt-2 pt-1 border-t border-gray-100 dark:border-gray-700/40 flex justify-end';
+  const retry = document.createElement('button');
+  retry.className = 'text-xs font-bold text-[#A09ABC] hover:text-[#8F89AD] p-1';
+  retry.innerHTML = '<i class="fa-solid fa-rotate-right"></i> 重新送出';
+  retry.addEventListener('click', () => { div.remove(); sendMessage(userText); });
+  bar.appendChild(retry);
+  bubble.appendChild(bar);
+  scrollToBottom();
+}
+function navCardHtml(routeInfo, cleanMarkdown) {
+  const stops = [routeInfo.origin, ...routeInfo.waypoints, routeInfo.destination];
+  const modeIcon = m => m === 'driving' ? 'fa-car' : m === 'walking' ? 'fa-person-walking' : m === 'bicycling' ? 'fa-bicycle' : 'fa-train-subway';
+  const waypointsHtml = routeInfo.waypoints.length
+    ? '<div class="flex items-center gap-1.5 text-xs text-amber-600 dark:text-amber-300"><i class="fa-solid fa-map-pin w-4 text-center"></i><span>順路停靠：<strong>' + esc(routeInfo.waypoints.join(' ➔ ')) + '</strong></span></div>' : '';
+  const optionsHtml = routeInfo.options.length
+    ? '<div class="pt-2 border-t border-[#A09ABC]/20 space-y-1.5">' +
+        '<div class="text-[11px] font-bold text-[#A09ABC] dark:text-purple-300 uppercase tracking-wider">推薦路徑選項（點擊直接導航）</div>' +
+        '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">' +
+        routeInfo.options.map(opt => {
+          // 大眾運輸帶停靠點時地圖常忽略停靠點：該選項改分段連結
+          const multiTransit = opt.mode === 'transit' && opt.waypoints.length;
+          const url = multiTransit
+            ? buildGoogleMapsDirectionsUrl({ origin: stops[0], destination: stops[1], waypoints: [] }, 'transit')
+            : buildGoogleMapsDirectionsUrl(routeInfo, opt.mode, opt.waypoints);
+          return '<a href="' + esc(url) + '" target="_blank" rel="noopener" class="block p-2 rounded-lg bg-white dark:bg-[#242034] hover:border-[#F4D068] border border-gray-200 dark:border-gray-700 transition">' +
+            '<div class="flex items-center justify-between text-xs font-bold text-gray-800 dark:text-gray-100"><span><i class="fa-solid ' + modeIcon(opt.mode) + ' text-[#F4D068] mr-1"></i>' + esc(opt.title) + (multiTransit ? '（第一段）' : '') + '</span><i class="fa-solid fa-arrow-up-right-from-square text-[10px] text-gray-400"></i></div>' +
+            '<p class="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">' + esc(opt.desc) + '</p></a>';
+        }).join('') + '</div></div>' : '';
+  // 主按鈕：多停靠點＋大眾運輸 → 分段導航按鈕；否則單一完整路線
+  let mainButtons;
+  if (routeInfo.waypoints.length && routeInfo.recommended_mode === 'transit') {
+    mainButtons = stops.slice(0, -1).map((from, i) => {
+      const url = buildGoogleMapsDirectionsUrl({ origin: from, destination: stops[i + 1], waypoints: [] }, 'transit');
+      return '<a href="' + esc(url) + '" target="_blank" rel="noopener" class="flex-1 min-w-[140px] bg-[#A09ABC] hover:bg-[#8F89AD] text-white font-bold px-3 py-2 rounded-lg text-xs flex items-center justify-center gap-1.5 shadow-sm"><i class="fa-solid fa-diamond-turn-right"></i> 第' + (i + 1) + '段：' + esc(from) + ' ➔ ' + esc(stops[i + 1]) + '</a>';
+    }).join('') +
+    '<a href="' + esc(buildGoogleMapsDirectionsUrl(routeInfo, 'driving')) + '" target="_blank" rel="noopener" class="flex-1 min-w-[140px] bg-white dark:bg-gray-800 border border-[#A09ABC]/40 text-gray-800 dark:text-gray-100 font-bold px-3 py-2 rounded-lg text-xs flex items-center justify-center gap-1.5"><i class="fa-solid fa-car"></i> 開車一次走完全程</a>';
+  } else {
+    mainButtons = '<a href="' + esc(buildGoogleMapsDirectionsUrl(routeInfo)) + '" target="_blank" rel="noopener" class="flex-1 min-w-[140px] bg-[#A09ABC] hover:bg-[#8F89AD] text-white font-bold px-3 py-2 rounded-lg text-xs flex items-center justify-center gap-1.5 shadow-sm"><i class="fa-solid fa-diamond-turn-right"></i> 開啟最順利路徑導航</a>';
+  }
+  const calUrl = buildCalendarUrl(routeInfo, cleanMarkdown + '\n\n導航連結：' + buildGoogleMapsDirectionsUrl(routeInfo));
+  const calButton = calUrl
+    ? '<a href="' + esc(calUrl) + '" target="_blank" rel="noopener" class="flex-1 sm:flex-initial bg-[#F4D068] hover:bg-[#E5C055] text-gray-900 font-bold px-3 py-2 rounded-lg text-xs flex items-center justify-center gap-1.5 shadow-sm"><i class="fa-solid fa-calendar-plus"></i> 同步至日曆</a>'
+    : '<span class="text-[11px] text-gray-400 self-center">告訴我出發日期時間，就能一鍵存日曆</span>';
+  const badge = routeInfo.source === 'ai'
+    ? '<span class="text-[10px] px-2 py-0.5 rounded-full bg-green-500/15 text-green-600 dark:text-green-400 font-semibold">已辨識地點</span>'
+    : '<span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 font-semibold">地點為自動推測，請確認</span>';
+  return '<div class="flex items-center justify-between">' +
+      '<span class="text-xs font-bold text-[#4A4458] dark:text-purple-200 flex items-center gap-1.5"><i class="fa-solid fa-compass text-[#F4D068] text-sm"></i> 智慧定位與最順利路徑</span>' + badge + '</div>' +
+    '<div class="space-y-1 bg-white/70 dark:bg-black/20 p-2.5 rounded-lg border border-gray-200/60 dark:border-gray-700/50">' +
+      '<div class="flex items-center gap-1.5 text-xs text-gray-700 dark:text-gray-300"><i class="fa-regular fa-circle-dot text-green-500 w-4 text-center"></i><span>出發地：<strong>' + esc(routeInfo.origin) + '</strong></span></div>' +
+      waypointsHtml +
+      '<div class="flex items-center gap-1.5 text-xs text-gray-700 dark:text-gray-300"><i class="fa-solid fa-location-dot text-red-500 w-4 text-center"></i><span>目的地：<strong>' + esc(routeInfo.destination) + '</strong></span></div>' +
+      (routeInfo.best_route_summary ? '<div class="text-[11px] text-gray-500 dark:text-gray-400 pt-1 border-t border-gray-200/50 dark:border-gray-700/50 mt-1"><i class="fa-solid fa-route text-[#A09ABC] mr-1"></i>' + esc(routeInfo.best_route_summary) + '</div>' : '') +
+    '</div>' + optionsHtml +
+    '<div class="flex flex-wrap gap-2 pt-1">' + mainButtons + calButton + '</div>';
+}
+function updateBotMessage(div, rawReply, userQuery) {
+  const { cleanMarkdown, routeInfo } = parseRouteData(rawReply, userQuery);
+  const bubble = div.querySelector('.group');
+  const content = div.querySelector('.message-content');
+  content.className = 'message-content leading-relaxed text-gray-800 dark:text-gray-200';
+  content.innerHTML = renderMarkdown(cleanMarkdown);
+  if (routeInfo) {
+    const card = document.createElement('div');
+    card.className = 'mt-3 p-3.5 bg-[#F7F5FA] dark:bg-[#181622] rounded-xl border border-[#A09ABC]/35 space-y-2.5 shadow-inner';
+    card.innerHTML = navCardHtml(routeInfo, cleanMarkdown);
+    bubble.appendChild(card);
+  }
+  const bar = document.createElement('div');
+  bar.className = 'mt-2 pt-1 border-t border-gray-100 dark:border-gray-700/40 flex items-center justify-end gap-2 text-xs text-gray-400';
+  bar.appendChild(makeCopyButton(cleanMarkdown, '複製建議'));
+  bubble.appendChild(bar);
+  scrollToBottom();
+  return cleanMarkdown;
+}
 
-        function updateStatus(text, type = "ready") {
-            const statusText = document.getElementById('statusText');
-            const statusDot = document.getElementById('statusDot');
-            statusText.innerText = text;
+function systemInstruction() {
+const now = new Date().toISOString();
+return '[系統指令：請以「Sour」（理性、貼心、擅長規劃最順利路徑的檸檬助理）的口吻回覆，強制使用回答。現在時間是 ' + now + '（台灣時間請自行換算）。\n' +
+'如果使用者在問路線／行程，請在回覆中：\n' +
+'1. 明確指出「出發地」、「目的地」與順路停靠點，地點名稱盡量補上城市或行政區，避免模糊。\n' +
+'2. 分析「最順利的路徑」順序與交通建議，不要編造精確到分鐘的時間，用「約」表示。\n' +
+'3. 提供 2~3 個具體的「推薦選項」。\n' +
+'4. 最後務必附上一段 ```json 區塊（前端會解析為導航卡片），格式嚴格如下，mode 只能用 transit/driving/walking/bicycling，start_time/end_time 用 ISO 8601 含時區（例如 2026-12-25T14:00:00+08:00），使用者沒講日期時間就填 null：\n' +
+'```json\n{\n "origin": "出發地名稱（未提及填 目前位置）",\n "destination": "最終目的地名稱",\n "waypoints": ["中途停靠點1"],\n "best_route_summary": "出發地 ➔ 中途點 ➔ 目的地",\n "recommended_mode": "transit",\n "start_time": null,\n "end_time": null,\n "options": [\n {"title": "推薦方案1名稱", "mode": "transit", "desc": "簡短優勢說明", "waypoints": ["中途停靠點1"]},\n {"title": "推薦方案2名稱", "mode": "driving", "desc": "簡短優勢說明", "waypoints": []}\n]\n}\n```\n' +
+'如果使用者只是在閒聊、沒有路線需求，就正常回覆，不要附 json。]';
+}
 
-            if (type === "recording") {
-                statusDot.className = "w-2 h-2 rounded-full bg-red-500 inline-block animate-ping";
-            } else if (type === "thinking") {
-                statusDot.className = "w-2 h-2 rounded-full bg-yellow-500 inline-block animate-ping";
-            } else {
-                statusDot.className = "w-2 h-2 rounded-full bg-green-500 inline-block";
-            }
-        }
+async function sendMessage(text) {
+if (isSending ||!text.trim()) return;
+isSending = true;
+$('sendBtn').disabled = true;
+appendUserMessage(text);
+messageHistory.push({ role: 'user', content: text});
+if (messageHistory.length > 8) messageHistory = messageHistory.slice(-8);
+const payload = messageHistory.map((m, i) =>
+(i === messageHistory.length - 1 && m.role === 'user')
+? { role: 'user', content: systemInstruction() + '\n\n使用者需求：' + m.content}
+: m);
+updateStatus('Sour 正在定位起訖點並計算最順利路徑...', 'thinking');
+const botDiv = appendBotThinking();
+const controller = new AbortController();
+const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+try {
+const res = await fetch(API_ENDPOINT, {
+method: 'POST',
+headers: { 'Content-Type': 'application/json'},
+body: JSON.stringify({ messages: payload}),
+signal: controller.signal
+});
+if (!res.ok) throw new Error('API error ' + res.status);
+const data = await res.json();
+const reply = data.content || '已收到您的需求。';
+const clean = updateBotMessage(botDiv, reply, text);
+messageHistory.push({ role: 'assistant', content: clean}); // 只存乾淨文字
+updateStatus('系統就緒', 'ready');
+} catch (err) {
+console.error(err);
+showBotError(botDiv, text);
+updateStatus(err.name === 'AbortError'? '連線逾時，請再試一次': '連線失敗，請再試一次', 'ready');
+} finally {
+clearTimeout(timer);
+isSending = false;
+$('sendBtn').disabled = false;
+}
+}
+function handleSend(e) {
+if (e) e.preventDefault();
+let text = $('userInput').value.trim();
+if (!text &&!attachedFile) return;
+if (attachedFile) {
+if (attachedText) text += '\n\n[附件 ' + attachedFile.name + ' 內容]\n' + attachedText.slice(0, 4000);
+else text += '\n[附加檔案: ' + attachedFile.name + '（Sour 目前無法辨識圖片/PDF 內容，請依我的文字說明為準）]';
+removeAttachment();
+}
+$('userInput').value = '';
+autoResize();
+sendMessage(text);
+}
+function autoResize() {
+const el = $('userInput');
+el.style.height = 'auto';
+el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+}
 
-        function sendQuickMessage(text) {
-            userInput.value = text;
-            handleSend(new Event('submit'));
-        }
+/* ---------- 附件 ---------- */
+function handleFileSelect(e) {
+const file = e.target.files[0];
+if (!file) return;
+if (file.size > 5 * 1024 * 1024) { updateStatus('檔案太大，請選 5MB 以下的檔案', 'ready'); return;}
+attachedFile = file;
+attachedText = null;
+const isText = file.type === 'text/plain' || file.name.endsWith('.txt');
+const isImage = file.type.startsWith('image/');
+$('attachmentName').innerText = file.name + ' (' + (file.size / 1024).toFixed(1) + ' KB)' +
+(isText? '，內容會一起送出': '，僅預覽，Sour 看不到內容，請補文字說明');
+$('attachmentBar').classList.remove('hidden');
+$('attachmentBar').classList.add('flex');
+if (isImage) {
+$('attachmentThumb').src = URL.createObjectURL(file);
+$('attachmentThumb').classList.remove('hidden');
+$('attachmentIcon').classList.add('hidden');
+}
+if (isText) file.text().then(t => { attachedText = t;});
+updateStatus('已載入附件：' + file.name, 'ready');
+}
+function removeAttachment() {
+attachedFile = null; attachedText = null;
+$('fileInput').value = '';
+$('attachmentBar').classList.add('hidden');
+$('attachmentBar').classList.remove('flex');
+$('attachmentThumb').classList.add('hidden');
+$('attachmentIcon').classList.remove('hidden');
+}
 
-        async function handleSend(e) {
-            if (e) e.preventDefault();
-            let text = userInput.value.trim();
-            if (!text && !attachedFile) return;
+/* ---------- 語音輸入 ---------- */
+let recognition = null, isRecording = false, voiceErrorShown = false;
+function initVoice() {
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (!SR) { $('micBtn').style.display = 'none'; return;}
+recognition = new SR();
+recognition.continuous = false;
+recognition.interimResults = false;
+recognition.onstart = () => {
+isRecording = true; voiceErrorShown = false;
+updateStatus('請開始講話...', 'recording');
+$('micIcon').className = 'fa-solid fa-microphone-slash text-red-500';
+$('micBtn').classList.add('recording-pulse');
+};
+recognition.onresult = event => {
+$('userInput').value = event.results[0][0].transcript;
+autoResize();
+updateStatus('語音辨識完成，確認後按送出', 'ready'); // 不自動送出，讓使用者能改
+$('userInput').focus();
+};
+recognition.onerror = event => {
+voiceErrorShown = true;
+const msg = event.error === 'not-allowed'? '麥克風權限被拒，請到瀏覽器設定開啟'
+: event.error === 'no-speech'? '沒有聽到聲音，請再試一次'
+: event.error === 'network'? '語音服務連線失敗，請檢查網路'
+: '語音辨識失敗，請重試';
+updateStatus(msg, 'ready');
+};
+recognition.onend = () => {
+isRecording = false;
+$('micIcon').className = 'fa-solid fa-microphone text-lg';
+$('micBtn').classList.remove('recording-pulse');
+if (!voiceErrorShown && $('statusText').innerText === '請開始講話...') updateStatus('系統就緒', 'ready');
+};
+}
+function toggleVoiceInput() {
+if (!recognition) return;
+if (isRecording) { recognition.stop(); return;}
+recognition.lang = LANG_TO_SPEECH[currentLanguage] || 'zh-TW';
+try { recognition.start();} catch (e) { /* 已在錄音中 */}
+}
 
-            if (attachedFile) {
-                text += ` [附加檔案: ${attachedFile.name}]`;
-                removeAttachment();
-            }
+/* ---------- 設定（會保存） ---------- */
+function applyTheme(dark) {
+document.documentElement.classList.toggle('dark', dark);
+localStorage.setItem('sour-theme', dark? 'dark': 'light');
+$('themeIcon').className = 'fa-solid ' + (dark? 'fa-sun': 'fa-moon') + ' text-[#A09ABC]';
+$('mobileThemeIcon').className = 'fa-solid ' + (dark? 'fa-sun text-yellow-400': 'fa-moon');
+}
+function toggleDarkMode() { applyTheme(!document.documentElement.classList.contains('dark'));}
+function applyFontSize() {
+currentFontSize = Math.max(12, Math.min(20, currentFontSize));
+document.documentElement.style.setProperty('--chat-font-size', currentFontSize + 'px');
+localStorage.setItem('sour-font', String(currentFontSize));
+}
+function changeLanguage(val) {
+currentLanguage = val;
+localStorage.setItem('sour-language', val);
+$('languageSelect').value = val;
+$('mobileLanguageSelect').value = val;
+updateStatus('已切換語言：' + val, 'ready');
+}
 
-            const quickBtnContainer = document.getElementById('quickButtonsContainer');
-            if (quickBtnContainer) {
-                quickBtnContainer.style.opacity = '0';
-                setTimeout(() => quickBtnContainer.remove(), 300);
-            }
+/* ---------- 快捷按鈕 ---------- */
+const QUICK_PROMPTS = [
+{ icon: 'fa-route', label: '', text: '我從台北車站出發，想去陽明山賞花，晚上再去士林夜市吃晚餐，請幫我規劃最順利的路徑與推薦選項'},
+{ icon: 'fa-train-subway', label: '', text: '從板橋高鐵站出發到信義區台北101開會，請推薦最順利的交通路徑與備選方案'},
+{ icon: 'fa-mug-hot', label: '', text: '從台中火車站出發去逢甲夜市，途中想找間順路的特色咖啡廳，請給推薦選項'}
+];
+function renderQuickButtons() {
+const box = $('quickButtonsContainer');
+QUICK_PROMPTS.forEach(q => {
+const btn = document.createElement('button');
+btn.className = 'bg-white dark:bg-[#242034] text-[#A09ABC] dark:text-purple-300 border border-[#A09ABC]/30 hover:bg-[#E1DEE9]/50 dark:hover:bg-purple-900/30 px-3 py-1.5 rounded-full text-xs font-medium transition shadow-sm flex items-center gap-1.5';
+btn.innerHTML = '<i class="fa-solid ' + q.icon + ' text-[#F4D068]"></i> ' + esc(q.label);
+btn.addEventListener('click', () => sendMessage(q.text));
+box.appendChild(btn);
+});
+}
 
-            appendUserMessage(text);
-            userInput.value = '';
-            userInput.style.height = 'auto';
+/* ---------- 初始化 ---------- */
+function init() {
+const savedTheme = localStorage.getItem('sour-theme');
+applyTheme(savedTheme? savedTheme === 'dark': window.matchMedia('(prefers-color-scheme: dark)').matches);
+applyFontSize();
+$('languageSelect').value = currentLanguage;
+$('mobileLanguageSelect').value = currentLanguage;
+renderQuickButtons();
+initVoice();
 
-            messageHistory.push({ role: "user", content: text });
-            if (messageHistory.length > 6) {
-                messageHistory = messageHistory.slice(messageHistory.length - 6);
-            }
-
-            const payloadMessages = messageHistory.map((msg, index) => {
-                if (index === messageHistory.length - 1 && msg.role === 'user') {
-                    return {
-                        role: "user",
-                        content: `[角色指示：請以「Sour」（理性、聰明、善於尋找折衷方案的檸檬助理）的親切口吻回覆，並強制使用【${currentLanguage}】進行回答。如果使用者要求安排時間或會議，請在回覆中精確列出活動名稱、時間與細節。]\n\n使用者需求：${msg.content}`
-                    };
-                }
-                return msg;
-            });
-
-            updateStatus("Sour 正在思考並安排行程...", "thinking");
-            const botMsgId = appendBotThinkingMessage();
-
-            try {
-                const response = await fetch(API_URL, {
-                    method: "POST",
-                    headers: {
-                        "x-api-key": CHATPDF_API_KEY,
-                        "Content-Type": "application/json"
-                    },
-                    body: JSON.stringify({
-                        sourceId: CHATPDF_SOURCE_ID,
-                        messages: payloadMessages
-                    })
-                });
-
-                if (!response.ok) throw new Error(`API error code ${response.status}`);
-
-                const data = await response.json();
-                let replyText = data.content || "已收到您的訊息。";
-
-                messageHistory.push({ role: "assistant", content: replyText });
-                updateBotMessage(botMsgId, replyText, text);
-                updateStatus("系統就緒", "ready");
-
-            } catch (err) {
-                console.error(err);
-                updateBotMessage(botMsgId, `${ERROR_FALLBACK_PROMPT}`, text);
-                updateStatus("系統就緒", "ready");
-            }
-        }
-
-        function appendUserMessage(text) {
-            const container = document.getElementById('chatContainer');
-            const msgDiv = document.createElement('div');
-            msgDiv.className = "flex items-start justify-end gap-3 msg-user";
-            
-            const safeText = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-
-            msgDiv.innerHTML = `
-                <div class="group relative max-w-[85%] md:max-w-[75%] bg-[#A09ABC] text-white p-3.5 rounded-2xl rounded-tr-none shadow-sm">
-                    <div class="font-bold text-xs text-purple-100 mb-1 flex items-center justify-between gap-4">
-                        <span>您</span>
-                    </div>
-                    <div class="message-content leading-relaxed whitespace-pre-wrap">${safeText}</div>
-                    <div class="mt-2 pt-1 border-t border-white/20 flex items-center justify-end gap-2 text-xs text-purple-100">
-                        <button onclick="editUserMessage(this)" class="hover:text-white p-1" title="修改">
-                            <i class="fa-solid fa-pen text-[10px]"></i> 修改
-                        </button>
-                        <button onclick="copyText(this, \`${safeText.replace(/`/g, '\\`')}\`)" class="hover:text-white p-1" title="複製">
-                            <i class="fa-regular fa-copy"></i>
-                        </button>
-                    </div>
-                </div>
-            `;
-            container.appendChild(msgDiv);
-            scrollToBottom();
-        }
-
-        function appendBotThinkingMessage() {
-            const container = document.getElementById('chatContainer');
-            const msgId = 'bot-msg-' + Date.now();
-            const msgDiv = document.createElement('div');
-            msgDiv.className = "flex items-start gap-3 msg-assistant";
-            msgDiv.id = msgId;
-
-            msgDiv.innerHTML = `
-                <div class="w-9 h-9 rounded-full bg-[#F4D068] flex items-center justify-center shadow-sm flex-shrink-0 mt-0.5">
-                    <svg width="24" height="24" viewBox="0 0 100 100" fill="none">
-                        <ellipse cx="50" cy="52" rx="42" ry="36" fill="#F4D068" />
-                        <path d="M48 16 Q52 4 64 8 Q56 20 48 16 Z" fill="#7CB342" />
-                        <circle cx="38" cy="48" r="3.5" fill="#2C2C2C" />
-                        <circle cx="62" cy="48" r="3.5" fill="#2C2C2C" />
-                        <path d="M 46 54 Q 50 58 54 54" stroke="#2C2C2C" stroke-width="2.5" stroke-linecap="round" fill="none" />
-                    </svg>
-                </div>
-                <div class="group relative max-w-[85%] md:max-w-[75%] bg-white dark:bg-[#242034] p-3.5 rounded-2xl rounded-tl-none shadow-sm border border-gray-100 dark:border-gray-700/50">
-                    <div class="font-bold text-xs text-[#A09ABC] dark:text-purple-300 mb-1">Sour</div>
-                    <div class="message-content leading-relaxed text-gray-500 dark:text-gray-400 flex items-center gap-2">
-                        <i class="fa-solid fa-circle-notch fa-spin text-[#F4D068]"></i> Sour 思考中...
-                    </div>
-                </div>
-            `;
-            container.appendChild(msgDiv);
-            scrollToBottom();
-            return msgId;
-        }
-
-        function updateBotMessage(msgId, contentText, userQuery) {
-            const msgDiv = document.getElementById(msgId);
-            if (!msgDiv) return;
-
-            const parsedHTML = marked.parse(contentText);
-            
-            msgDiv.querySelector('.message-content').className = "message-content leading-relaxed text-gray-800 dark:text-gray-200";
-            msgDiv.querySelector('.message-content').innerHTML = parsedHTML;
-
-            const bubble = msgDiv.querySelector('.group');
-
-            // --- Google Calendar Integration Widget ---
-            // Automatically generate a Google Calendar quick-add button based on context
-            const now = new Date();
-            const tomorrow = new Date(now.getTime() + 24 * 60 * 60 * 1000);
-            const dateStr = tomorrow.toISOString().replace(/-|:|\.\d\d\d/g, "").slice(0, 8) + "T140000Z";
-            const endDateStr = tomorrow.toISOString().replace(/-|:|\.\d\d\d/g, "").slice(0, 8) + "T150000Z";
-            
-            const eventTitle = encodeURIComponent("Chat Sour 行程規劃: " + (userQuery.length > 15 ? userQuery.slice(0, 15) + "..." : userQuery));
-            const eventDetails = encodeURIComponent(contentText.replace(/<[^>]*>?/gm, '').slice(0, 150));
-            const gCalendarUrl = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${eventTitle}&dates=${dateStr}/${endDateStr}&details=${eventDetails}`;
-
-            const calendarWidget = document.createElement('div');
-            calendarWidget.className = "mt-3 p-3 bg-[#F7F5FA] dark:bg-[#181622] rounded-xl border border-[#A09ABC]/30 flex flex-col sm:flex-row items-center justify-between gap-2";
-            calendarWidget.innerHTML = `
-                <div class="flex items-center gap-2 text-xs text-gray-700 dark:text-gray-300">
-                    <i class="fa-solid fa-calendar-check text-[#F4D068] text-base"></i>
-                    <span>需要將此行程同步到您的 Google 日曆嗎？</span>
-                </div>
-                <a href="${gCalendarUrl}" target="_blank" class="w-full sm:w-auto bg-[#F4D068] hover:bg-[#E5C055] text-gray-900 font-bold px-3 py-1.5 rounded-lg text-xs transition flex items-center justify-center gap-1.5 shadow-sm">
-                    <i class="fa-solid fa-plus"></i> 一鍵加入 Google 日曆
-                </a>
-            `;
-            bubble.appendChild(calendarWidget);
-
-            const actionDiv = document.createElement('div');
-            actionDiv.className = "mt-2 pt-1 border-t border-gray-100 dark:border-gray-700/40 flex items-center justify-end gap-2 text-xs text-gray-400";
-            actionDiv.innerHTML = `
-                <button onclick="copyText(this, \`${contentText.replace(/`/g, '\\`')}\`)" class="hover:text-[#A09ABC] p-1" title="複製內容">
-                    <i class="fa-regular fa-copy"></i> 複製
-                </button>
-            `;
-            bubble.appendChild(actionDiv);
-            scrollToBottom();
-        }
-
-        function editUserMessage(btn) {
-            const content = btn.closest('.group').querySelector('.message-content').innerText;
-            userInput.value = content;
-            userInput.focus();
-        }
-
-        function copyText(btn, text) {
-            const textarea = document.createElement('textarea');
-            textarea.value = text;
-            document.body.appendChild(textarea);
-            textarea.select();
-            try {
-                document.execCommand('copy');
-                const origIcon = btn.innerHTML;
-                btn.innerHTML = `<i class="fa-solid fa-check text-green-500"></i> 已複製`;
-                setTimeout(() => { btn.innerHTML = origIcon; }, 1500);
-            } catch (err) {}
-            document.body.removeChild(textarea);
-        }
-
-        function scrollToBottom() {
-            const container = document.getElementById('chatContainer');
-            container.scrollTop = container.scrollHeight;
-        }
-
-        function changeLanguage(val) {
-            if (val) {
-                currentLanguage = val;
-                document.getElementById('languageSelect').value = val;
-            } else {
-                currentLanguage = document.getElementById('languageSelect').value;
-            }
-            document.getElementById('mobileLanguageSelect').value = currentLanguage;
-            updateStatus(`已切換語言：${currentLanguage}`, "ready");
-        }
-
-        function toggleDarkMode() {
-            const html = document.documentElement;
-            const isDark = html.classList.toggle('dark');
-            const themeIcon = document.getElementById('themeIcon');
-            const mobileThemeIcon = document.getElementById('mobileThemeIcon');
-            
-            if (isDark) {
-                if (themeIcon) themeIcon.className = "fa-solid fa-sun text-[#A09ABC]";
-                if (mobileThemeIcon) mobileThemeIcon.className = "fa-solid fa-sun text-yellow-400";
-            } else {
-                if (themeIcon) themeIcon.className = "fa-solid fa-moon text-[#A09ABC]";
-                if (mobileThemeIcon) mobileThemeIcon.className = "fa-solid fa-moon text-gray-600";
-            }
-        }
-
-        function adjustFontSize(delta) {
-            currentFontSize = Math.max(12, Math.min(20, currentFontSize + delta));
-            document.getElementById('chatContainer').style.fontSize = currentFontSize + 'px';
-        }
-
-        function resetFontSize() {
-            currentFontSize = 15;
-            document.getElementById('chatContainer').style.fontSize = '15px';
-        }
-
-        function openMobileMenu() {
-            document.getElementById('mobileMenuModal').classList.remove('hidden');
-        }
-
-        function closeMobileMenu() {
-            document.getElementById('mobileMenuModal').classList.add('hidden');
-        }
-    </script>
+$('chatForm').addEventListener('submit', handleSend);
+$('userInput').addEventListener('input', autoResize);
+$('userInput').addEventListener('keydown', e => {
+if (e.key === 'Enter' &&!e.shiftKey &&!e.isComposing) { e.preventDefault(); handleSend(e);}
+});
+$('micBtn').addEventListener('click', toggleVoiceInput);
+$('fileInput').addEventListener('change', handleFileSelect);
+$('removeAttachmentBtn').addEventListener('click', removeAttachment);
+$('themeToggle').addEventListener('click', toggleDarkMode);
+$('mobileThemeToggle').addEventListener('click', toggleDarkMode);
+$('mobileMenuThemeToggle').addEventListener('click', toggleDarkMode);
+$('languageSelect').addEventListener('change', e => changeLanguage(e.target.value));
+$('mobileLanguageSelect').addEventListener('change', e => changeLanguage(e.target.value));
+document.querySelectorAll('[data-font]').forEach(btn => btn.addEventListener('click', () => {
+const d = parseInt(btn.dataset.font, 10);
+currentFontSize = d === 0? 15: currentFontSize + d;
+applyFontSize();
+}));
+const modal = $('mobileMenuModal');
+$('openMenuBtn').addEventListener('click', () => modal.classList.remove('hidden'));
+const closeModal = () => modal.classList.add('hidden');
+$('closeMenuBtn').addEventListener('click', closeModal);
+$('doneMenuBtn').addEventListener('click', closeModal);
+modal.addEventListener('click', e => { if (e.target === modal) closeModal();});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal();});
+}
+document.addEventListener('DOMContentLoaded', init);
+</script>
 </body>
 </html>
