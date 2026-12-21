@@ -140,7 +140,10 @@ tailwind.config = { darkMode: 'class', theme: { extend: { colors: { sour: {
 
   <div id="attachmentBar" class="hidden px-4 py-2 bg-[#E1DEE9]/40 dark:bg-gray-800/60 border-t border-gray-200 dark:border-gray-700 flex items-center justify-between">
     <div class="flex items-center gap-2 overflow-hidden">
-      <img id="attachmentThumb" class="hidden w-10 h-10 object-cover rounded" alt="附件預覽">
+      <span class="relative flex-shrink-0">
+        <img id="attachmentThumb" class="hidden w-12 h-12 object-cover rounded-lg" alt="附件預覽">
+        <span id="attachmentSpinner" class="hidden absolute inset-0 bg-black/35 rounded-lg items-center justify-center"><i class="fa-solid fa-circle-notch fa-spin text-white text-sm"></i></span>
+      </span>
       <i class="fa-solid fa-paperclip text-[#A09ABC]" id="attachmentIcon"></i>
       <span id="attachmentName" class="text-xs truncate text-gray-700 dark:text-gray-300 font-medium"></span>
     </div>
@@ -150,7 +153,7 @@ tailwind.config = { darkMode: 'class', theme: { extend: { colors: { sour: {
   <div class="p-3 md:p-4 bg-white dark:bg-[#242034] border-t border-gray-200/80 dark:border-gray-700/60 shadow-lg flex-shrink-0">
     <form id="chatForm" class="max-w-4xl mx-auto">
       <div class="flex items-end gap-2 bg-[#F7F5FA] dark:bg-[#181622] p-2 rounded-xl border border-gray-200 dark:border-gray-700 focus-within:border-[#A09ABC] transition">
-        <label class="p-2 text-gray-400 hover:text-[#A09ABC] cursor-pointer flex-shrink-0" title="上傳圖片（自動 OCR 辨識文字）或文字檔">
+        <label class="p-2 text-gray-400 hover:text-[#A09ABC] cursor-pointer flex-shrink-0" title="上傳圖片或文字檔">
           <i class="fa-solid fa-paperclip text-lg"></i>
           <input type="file" id="fileInput" accept="image/*,.pdf,.txt" class="hidden">
         </label>
@@ -398,8 +401,9 @@ function createChatRoom(now, id) {
   };
 }
 function roomTitleFromRecords(records) {
-  const firstUser = (records || []).find(r => r && r.role === 'user' && r.text);
-  return firstUser ? makeChatTitle(firstUser.text) : '新聊天室';
+  const firstUser = (records || []).find(r => r && r.role === 'user' && (r.text || r.image));
+  if (!firstUser) return '新聊天室';
+  return firstUser.text ? makeChatTitle(firstUser.text) : '圖片訊息';
 }
 function migrateLegacyChat(records, now) {
   // 舊版單一對話 → 第一間聊天室，內容不遺失
@@ -421,6 +425,31 @@ function deleteRoomFromList(rooms, currentId, deleteId) {
 function sortedRooms(rooms) {
   return (rooms || []).slice().sort((a, b) => b.updatedAt - a.updatedAt);
 }
+// 組裝送給 AI 的內容：畫面只顯示使用者打的字與圖片，附件/圖片辨識文字只進這裡，不呈現
+function buildAiText(displayText, att) {
+  const base = String(displayText || '').trim();
+  if (!att) return base;
+  if (att.kind === 'text') return (base + '\n\n[附件 ' + att.name + ' 內容]\n' + String(att.content || '').slice(0, 4000)).trim();
+  if (att.kind === 'image') {
+    const head = base || '請看這張圖片，幫我依圖片內容規劃。';
+    if (att.ocrOk && att.ocrText) return head + '\n\n[使用者上傳的圖片內容（系統辨識，可能有誤，請依此判斷）]\n' + String(att.ocrText).slice(0, 4000);
+    return head + '\n[使用者上傳了一張圖片，但無法辨識內容，請依使用者的文字說明為準；若沒有文字說明，請禮貌詢問圖片想表達什麼]';
+  }
+  return (base + '\n[附加檔案: ' + att.name + '（Sour 目前無法辨識此檔案內容，請依我的文字說明為準）]').trim();
+}
+function recordAiContent(rec) { return (rec && (rec.aiText || rec.text)) || ''; }
+function scaledSize(w, h, max) {
+  if (!w || !h) return { width: w || 0, height: h || 0 };
+  const scale = Math.min(1, max / Math.max(w, h));
+  return { width: Math.max(1, Math.round(w * scale)), height: Math.max(1, Math.round(h * scale)) };
+}
+// localStorage 空間不足時，先拿掉圖片保留文字對話
+function stripRoomImages(rooms) {
+  return (rooms || []).map(r => ({ ...r, records: (r.records || []).map(rec => {
+    if (!rec || !rec.image) return rec;
+    const copy = { ...rec }; delete copy.image; return copy;
+  }) }));
+}
 // === PURE FUNCTIONS END ===
 
 const $ = id => document.getElementById(id);
@@ -435,7 +464,10 @@ let attachedFile = null;
 let attachedText = null;        // .txt 內容（真的讀進來）
 let attachedOcrText = null;     // 圖片 OCR 辨識出的文字
 let attachedOcrState = 'none';  // none | pending | done | failed
-let attachmentSeq = 0;          // 防止舊的 OCR 結果蓋掉新附件
+let attachmentSeq = 0;          // 防止舊的辨識結果蓋掉新附件
+let attachedImageData = null;   // 壓縮後圖片 dataURL（顯示與保存用）
+let attachedOcrPromise = null;  // 送出時若還在辨識，靜靜等它完成
+let isPreparingSend = false;
 let chatRecords = [];           // 目前聊天室的畫面訊息紀錄
 let rooms = [];                 // 全部聊天室 [{id,title,customTitle,records,createdAt,updatedAt}]
 let currentRoomId = null;
@@ -447,12 +479,15 @@ let copySeq = 0;
 
 function currentRoom() { return rooms.find(r => r.id === currentRoomId) || null; }
 function persistRooms() {
-  try {
-    localStorage.setItem(ROOMS_STORAGE_KEY, JSON.stringify({
-      rooms: rooms.slice(-50).map(r => ({ ...r, records: r.records.slice(-100) })),
-      currentId: currentRoomId
-    }));
-  } catch (e) { /* 空間不足時不擋使用 */ }
+  const payload = rs => JSON.stringify({
+    rooms: rs.slice(-50).map(r => ({ ...r, records: r.records.slice(-100) })),
+    currentId: currentRoomId
+  });
+  try { localStorage.setItem(ROOMS_STORAGE_KEY, payload(rooms)); }
+  catch (e) {
+    // 圖片太大存不下時，拿掉圖片至少保留文字對話，不要整體壞掉
+    try { localStorage.setItem(ROOMS_STORAGE_KEY, payload(stripRoomImages(rooms))); } catch (e2) {}
+  }
 }
 function saveChat() {
   const room = currentRoom();
@@ -564,10 +599,10 @@ function renderCurrentRoom() {
   const room = currentRoom();
   chatRecords = room ? room.records.slice() : [];
   chatRecords.forEach((rec, i) => {
-    if (rec.role === 'user') appendUserMessage(rec.text, i);
+    if (rec.role === 'user') appendUserMessage(rec.text, i, rec.image);
     else renderBotInto(appendBotThinking(), rec.text, rec.routeInfo || null, rec.conflicts || []);
   });
-  messageHistory = chatRecords.map(r => ({ role: r.role, content: r.text })).slice(-8);
+  messageHistory = chatRecords.map(r => ({ role: r.role, content: recordAiContent(r) })).slice(-8);
   renderRoomList();
   scrollToBottom(true);
 }
@@ -684,14 +719,19 @@ function makeCopyButton(text, label) {
 }
 const LEMON_SVG = '<svg width="24" height="24" viewBox="0 0 100 100" fill="none"><ellipse cx="50" cy="52" rx="42" ry="36" fill="#F4D068"/><path d="M48 16 Q52 4 64 8 Q56 20 48 16 Z" fill="#7CB342"/><circle cx="38" cy="48" r="3.5" fill="#2C2C2C"/><circle cx="62" cy="48" r="3.5" fill="#2C2C2C"/><path d="M 46 54 Q 50 58 54 54" stroke="#2C2C2C" stroke-width="2.5" stroke-linecap="round" fill="none"/></svg>';
 
-function appendUserMessage(text, recordIndex) {
+function appendUserMessage(text, recordIndex, image) {
   const div = document.createElement('div');
   div.className = 'flex items-start justify-end gap-3 msg-user';
   div.dataset.historyIndex = recordIndex !== undefined ? recordIndex : chatRecords.length;  // 供「修改」回滾
+  const imageHtml = image
+    ? '<img src="' + esc(image) + '" alt="上傳的圖片" class="rounded-xl max-w-full max-h-72 object-contain mb-2 bg-white/10">'
+    : '';
+  const textHtml = text
+    ? '<div class="message-content leading-relaxed whitespace-pre-wrap">' + esc(text) + '</div>' : '';
   div.innerHTML =
     '<div class="group relative max-w-[85%] md:max-w-[75%] bg-[#A09ABC] text-white p-3.5 rounded-2xl rounded-tr-none shadow-sm">' +
       '<div class="font-bold text-xs text-purple-100 mb-1">您</div>' +
-      '<div class="message-content leading-relaxed whitespace-pre-wrap">' + esc(text) + '</div>' +
+      imageHtml + textHtml +
       '<div class="action-bar mt-2 pt-1 border-t border-white/20 flex items-center justify-end gap-2 text-xs text-purple-100"></div>' +
     '</div>';
   const bar = div.querySelector('.action-bar');
@@ -700,7 +740,7 @@ function appendUserMessage(text, recordIndex) {
   editBtn.innerHTML = '<i class="fa-solid fa-pen text-[10px]"></i> 修改';
   editBtn.addEventListener('click', () => editUserMessage(div, text));
   bar.appendChild(editBtn);
-  bar.appendChild(makeCopyButton(text));
+  if (text) bar.appendChild(makeCopyButton(text));
   $('chatContainer').appendChild(div);
   scrollToBottom(true);
   return div;
@@ -711,7 +751,7 @@ function editUserMessage(div, text) {
   let node = div;
   while (node) { const next = node.nextElementSibling; node.remove(); node = next; }
   chatRecords = chatRecords.slice(0, idx);
-  messageHistory = chatRecords.map(r => ({ role: r.role, content: r.text })).slice(-8);
+  messageHistory = chatRecords.map(r => ({ role: r.role, content: recordAiContent(r) })).slice(-8);
   saveChat();
   $('userInput').value = text;
   autoResize();
@@ -732,7 +772,7 @@ function appendBotThinking() {
   scrollToBottom(true);
   return div;
 }
-function showBotError(div, userText) {
+function showBotError(div, userText, opts) {
   const bubble = div.querySelector('.group');
   const content = div.querySelector('.message-content');
   content.className = 'message-content leading-relaxed text-gray-800 dark:text-gray-200';
@@ -742,7 +782,7 @@ function showBotError(div, userText) {
   const retry = document.createElement('button');
   retry.className = 'text-xs font-bold text-[#A09ABC] hover:text-[#8F89AD] p-1';
   retry.innerHTML = '<i class="fa-solid fa-rotate-right"></i> 重新送出';
-  retry.addEventListener('click', () => { div.remove(); sendMessage(userText); });
+  retry.addEventListener('click', () => { div.remove(); sendMessage(userText, opts); });
   bar.appendChild(retry);
   bubble.appendChild(bar);
   scrollToBottom();
@@ -840,13 +880,15 @@ return '[系統指令：請以「Sour」（理性、貼心、擅長規劃最順�
 '如果使用者只是在閒聊、沒有路線需求，就正常回覆，不要附 json。]';
 }
 
-async function sendMessage(text) {
-if (isSending ||!text.trim()) return;
+async function sendMessage(text, opts) {
+opts = opts || {};
+if (isSending || (!String(text || '').trim() && !opts.image)) return;
 isSending = true;
 $('sendBtn').disabled = true;
-appendUserMessage(text);
-chatRecords.push({ role: 'user', text }); saveChat();
-messageHistory.push({ role: 'user', content: text});
+appendUserMessage(text, undefined, opts.image);
+chatRecords.push({ role: 'user', text: text || '', aiText: opts.aiText || text || '',
+  image: (opts.image && opts.image.startsWith('data:')) ? opts.image : null }); saveChat();
+messageHistory.push({ role: 'user', content: opts.aiText || text});
 if (messageHistory.length > 8) messageHistory = messageHistory.slice(-8);
 const payload = messageHistory.map((m, i) =>
 (i === messageHistory.length - 1 && m.role === 'user')
@@ -866,13 +908,13 @@ signal: controller.signal
 if (!res.ok) throw new Error('API error ' + res.status);
 const data = await res.json();
 const reply = data.content || '已收到您的需求。';
-const result = updateBotMessage(botDiv, reply, text);
+const result = updateBotMessage(botDiv, reply, opts.aiText || text);
 chatRecords.push({ role: 'assistant', text: result.clean, routeInfo: result.routeInfo, conflicts: result.conflicts }); saveChat();
 messageHistory.push({ role: 'assistant', content: result.clean}); // 只存乾淨文字
 updateStatus('系統就緒', 'ready');
 } catch (err) {
 console.error(err);
-showBotError(botDiv, text);
+showBotError(botDiv, text, opts);
 updateStatus(err.name === 'AbortError'? '連線逾時，請再試一次': '連線失敗，請再試一次', 'ready');
 } finally {
 clearTimeout(timer);
@@ -880,24 +922,32 @@ isSending = false;
 $('sendBtn').disabled = false;
 }
 }
-function handleSend(e) {
+async function handleSend(e) {
 if (e) e.preventDefault();
-let text = $('userInput').value.trim();
-if (!text &&!attachedFile) return;
-if (attachedFile && attachedOcrState === 'pending') {
-updateStatus('圖片還在辨識中，等一下再送出喔', 'thinking');
-return;
-}
-if (attachedFile) {
-if (attachedText) text += '\n\n[附件 ' + attachedFile.name + ' 內容]\n' + attachedText.slice(0, 4000);
-else if (attachedOcrState === 'done' && attachedOcrText) text += '\n\n[圖片辨識內容（OCR，可能有誤，請依此判斷）]\n' + attachedOcrText.slice(0, 4000);
-else if (attachedOcrState === 'failed') text += '\n[附加圖片: ' + attachedFile.name + '（圖片辨識失敗，Sour 看不到內容，請依我的文字說明為準）]';
-else text += '\n[附加檔案: ' + attachedFile.name + '（Sour 目前無法辨識 PDF 內容，請依我的文字說明為準）]';
-removeAttachment();
-}
-$('userInput').value = '';
-autoResize();
-sendMessage(text);
+if (isSending || isPreparingSend) return;
+const displayText = $('userInput').value.trim();
+if (!displayText && !attachedFile) return;
+isPreparingSend = true;
+try {
+  // 圖片還在辨識就靜靜等（附件列小轉圈），不跳技術訊息
+  if (attachedOcrPromise) { try { await attachedOcrPromise; } catch (err) {} }
+  let att = null;
+  if (attachedFile) {
+    const isImage = attachedFile.type.startsWith('image/');
+    const isText = attachedFile.type === 'text/plain' || attachedFile.name.endsWith('.txt');
+    att = isImage
+      ? { kind: 'image', name: attachedFile.name, ocrOk: attachedOcrState === 'done', ocrText: attachedOcrText }
+      : isText
+        ? { kind: 'text', name: attachedFile.name, content: attachedText || '' }
+        : { kind: 'file', name: attachedFile.name };
+  }
+  const image = att && att.kind === 'image' ? attachedImageData : null;
+  const aiText = buildAiText(displayText, att);
+  removeAttachment();
+  $('userInput').value = '';
+  autoResize();
+  sendMessage(displayText, { aiText, image });
+} finally { isPreparingSend = false; }
 }
 function autoResize() {
 const el = $('userInput');
@@ -906,6 +956,30 @@ el.style.height = Math.min(el.scrollHeight, 120) + 'px';
 }
 
 /* ---------- 附件 ---------- */
+function setAttachmentSpinner(on) {
+  const sp = $('attachmentSpinner');
+  if (!sp) return;
+  sp.classList.toggle('hidden', !on);
+  sp.classList.toggle('flex', !!on);
+}
+// 壓縮圖片再保存，避免 localStorage 爆容量；失敗就用原圖預覽（本次顯示）
+function compressImage(file) {
+  return new Promise(resolve => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const size = scaledSize(img.naturalWidth, img.naturalHeight, 800);
+        const canvas = document.createElement('canvas');
+        canvas.width = size.width; canvas.height = size.height;
+        canvas.getContext('2d').drawImage(img, 0, 0, size.width, size.height);
+        resolve(canvas.toDataURL('image/jpeg', 0.8));
+      } catch (e) { resolve(url); }
+    };
+    img.onerror = () => resolve(url);
+    img.src = url;
+  });
+}
 function handleFileSelect(e) {
 const file = e.target.files[0];
 if (!file) return;
@@ -914,58 +988,47 @@ attachedFile = file;
 attachedText = null;
 attachedOcrText = null;
 attachedOcrState = 'none';
+attachedImageData = null;
+attachedOcrPromise = null;
 const mySeq = ++attachmentSeq;
 const isText = file.type === 'text/plain' || file.name.endsWith('.txt');
 const isImage = file.type.startsWith('image/');
-const baseLabel = file.name + ' (' + (file.size / 1024).toFixed(1) + ' KB)';
-$('attachmentName').innerText = baseLabel +
-(isText? '，內容會一起送出': isImage? '，圖片辨識中…（第一次載入語言包會比較慢）': '，僅預覽，Sour 看不到內容，請補文字說明');
+$('attachmentName').innerText = file.name;   // 只顯示檔名，不顯示辨識狀態/內容
 $('attachmentBar').classList.remove('hidden');
 $('attachmentBar').classList.add('flex');
 if (isImage) {
 $('attachmentThumb').src = URL.createObjectURL(file);
 $('attachmentThumb').classList.remove('hidden');
 $('attachmentIcon').classList.add('hidden');
+setAttachmentSpinner(true);   // 低調小轉圈，辨識完消失
+compressImage(file).then(data => { if (mySeq === attachmentSeq) attachedImageData = data; });
+attachedOcrPromise = runOcr(file, mySeq);
+} else {
+$('attachmentThumb').classList.add('hidden');
+$('attachmentIcon').classList.remove('hidden');
+setAttachmentSpinner(false);
 }
-if (isText) file.text().then(t => { attachedText = t;});
-if (isImage) runOcr(file, mySeq, baseLabel);
-updateStatus('已載入附件：' + file.name, 'ready');
+if (isText) file.text().then(t => { if (mySeq === attachmentSeq) attachedText = t; });
 }
-function runOcr(file, seq, baseLabel) {
+function runOcr(file, seq) {
+// 辨識文字只默默附給 AI，畫面不呈現；失敗也不跳錯誤，圖片照樣送出
 if (!window.Tesseract) {
 attachedOcrState = 'failed';
-$('attachmentName').innerText = baseLabel + '，圖片辨識元件載入失敗，請補文字說明';
-return;
+setAttachmentSpinner(false);
+return Promise.resolve();
 }
 attachedOcrState = 'pending';
-Tesseract.recognize(file, 'chi_tra+eng', {
-logger: m => {
-if (seq !== attachmentSeq) return;
-if (m.status === 'recognizing text') {
-$('attachmentName').innerText = baseLabel + '，圖片辨識中 ' + Math.round((m.progress || 0) * 100) + '%…';
-} else if (m.status) {
-$('attachmentName').innerText = baseLabel + '，準備辨識中…（第一次載入語言包會比較慢）';
-}
-}
-}).then(({ data }) => {
+return Tesseract.recognize(file, 'chi_tra+eng').then(({ data }) => {
 if (seq !== attachmentSeq) return;
 const text = (data && data.text || '').trim();
-if (text) {
-attachedOcrText = text;
-attachedOcrState = 'done';
-$('attachmentName').innerText = baseLabel + '，辨識完成，內容會一起送出';
-updateStatus('圖片辨識完成，可以送出了', 'ready');
-} else {
-attachedOcrState = 'failed';
-$('attachmentName').innerText = baseLabel + '，辨識不到文字，請補文字說明';
-updateStatus('圖片辨識不到文字，請補文字說明', 'ready');
-}
+attachedOcrText = text || null;
+attachedOcrState = text ? 'done' : 'failed';
+setAttachmentSpinner(false);
 }).catch(err => {
 console.error(err);
 if (seq !== attachmentSeq) return;
 attachedOcrState = 'failed';
-$('attachmentName').innerText = baseLabel + '，圖片辨識失敗，請補文字說明';
-updateStatus('圖片辨識失敗，請補文字說明', 'ready');
+setAttachmentSpinner(false);
 });
 }
 function useCurrentLocation() {
@@ -991,12 +1054,14 @@ updateStatus(msg, 'ready');
 }, { timeout: 10000, maximumAge: 60000 });
 }
 function removeAttachment() {
-attachedFile = null; attachedText = null; attachedOcrText = null; attachedOcrState = 'none'; attachmentSeq++;
+attachedFile = null; attachedText = null; attachedOcrText = null; attachedOcrState = 'none';
+attachedImageData = null; attachedOcrPromise = null; attachmentSeq++;
 $('fileInput').value = '';
 $('attachmentBar').classList.add('hidden');
 $('attachmentBar').classList.remove('flex');
 $('attachmentThumb').classList.add('hidden');
 $('attachmentIcon').classList.remove('hidden');
+setAttachmentSpinner(false);
 }
 
 /* ---------- 語音輸入 ---------- */
