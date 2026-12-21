@@ -15,6 +15,7 @@ tailwind.config = { darkMode: 'class', theme: { extend: { colors: { sour: {
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/marked@12.0.0/marked.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.0/dist/tesseract.min.js"></script>
 <style>
   :root { --chat-font-size: 15px; }
   body { font-family: 'Inter', 'Noto Sans TC', sans-serif; }
@@ -81,6 +82,10 @@ tailwind.config = { darkMode: 'class', theme: { extend: { colors: { sour: {
           <button data-font="1" class="w-7 h-6 flex items-center justify-center text-xs hover:bg-gray-100 dark:hover:bg-gray-700 rounded font-bold">A+</button>
         </div>
       </div>
+      <div class="grid grid-cols-2 gap-2">
+        <button class="clearChatBtn bg-white/60 dark:bg-black/30 hover:bg-white dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 font-semibold py-2 px-2 rounded-lg text-xs transition border border-[#A09ABC]/30"><i class="fa-solid fa-trash-can mr-1"></i>清除對話</button>
+        <button class="clearEventsBtn bg-white/60 dark:bg-black/30 hover:bg-white dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 font-semibold py-2 px-2 rounded-lg text-xs transition border border-[#A09ABC]/30"><i class="fa-solid fa-calendar-xmark mr-1"></i>清除已存行程</button>
+      </div>
     </div>
   </div>
   <div class="text-center border-t border-gray-300/40 dark:border-gray-700 pt-3">
@@ -113,7 +118,7 @@ tailwind.config = { darkMode: 'class', theme: { extend: { colors: { sour: {
   </div>
 
   <div id="chatContainer" class="flex-1 overflow-y-auto p-4 md:p-6 space-y-4 chat-scroll">
-    <div class="flex items-start gap-3 msg-assistant">
+    <div id="welcomeMessage" class="flex items-start gap-3 msg-assistant">
       <div class="w-9 h-9 rounded-full bg-[#F4D068] flex items-center justify-center shadow-sm flex-shrink-0 mt-0.5">
         <svg width="24" height="24" viewBox="0 0 100 100" fill="none"><ellipse cx="50" cy="52" rx="42" ry="36" fill="#F4D068"/><path d="M48 16 Q52 4 64 8 Q56 20 48 16 Z" fill="#7CB342"/><circle cx="38" cy="48" r="3.5" fill="#2C2C2C"/><circle cx="62" cy="48" r="3.5" fill="#2C2C2C"/><path d="M 46 54 Q 50 58 54 54" stroke="#2C2C2C" stroke-width="2.5" stroke-linecap="round" fill="none"/></svg>
       </div>
@@ -138,11 +143,12 @@ tailwind.config = { darkMode: 'class', theme: { extend: { colors: { sour: {
   <div class="p-3 md:p-4 bg-white dark:bg-[#242034] border-t border-gray-200/80 dark:border-gray-700/60 shadow-lg flex-shrink-0">
     <form id="chatForm" class="max-w-4xl mx-auto">
       <div class="flex items-end gap-2 bg-[#F7F5FA] dark:bg-[#181622] p-2 rounded-xl border border-gray-200 dark:border-gray-700 focus-within:border-[#A09ABC] transition">
-        <label class="p-2 text-gray-400 hover:text-[#A09ABC] cursor-pointer flex-shrink-0" title="上傳文字檔（圖片僅預覽，Sour 尚無法辨識圖片內容）">
+        <label class="p-2 text-gray-400 hover:text-[#A09ABC] cursor-pointer flex-shrink-0" title="上傳圖片（自動 OCR 辨識文字）或文字檔">
           <i class="fa-solid fa-paperclip text-lg"></i>
           <input type="file" id="fileInput" accept="image/*,.pdf,.txt" class="hidden">
         </label>
         <textarea id="userInput" rows="1" placeholder="例如：從捷運中山站出發，想去大稻埕碼頭和寧夏夜市..." class="w-full bg-transparent outline-none resize-none text-gray-800 dark:text-gray-200 max-h-32 py-1.5 px-1"></textarea>
+        <button type="button" id="geoBtn" aria-label="用目前位置當出發地" title="用目前位置當出發地" class="p-2 text-gray-400 hover:text-[#A09ABC] flex-shrink-0"><i class="fa-solid fa-location-crosshairs text-lg"></i></button>
         <button type="button" id="micBtn" aria-label="語音輸入" class="p-2 text-gray-400 hover:text-[#F4D068] flex-shrink-0"><i class="fa-solid fa-microphone text-lg" id="micIcon"></i></button>
         <button type="submit" id="sendBtn" aria-label="送出" class="bg-[#A09ABC] hover:bg-[#8F89AD] text-white p-2.5 rounded-lg flex-shrink-0 shadow-sm flex items-center justify-center w-10 h-10"><i class="fa-solid fa-paper-plane text-sm"></i></button>
       </div>
@@ -180,6 +186,10 @@ tailwind.config = { darkMode: 'class', theme: { extend: { colors: { sour: {
         </div>
       </div>
     </div>
+    <div class="grid grid-cols-2 gap-2">
+        <button class="clearChatBtn bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 font-semibold py-2.5 px-2 rounded-lg text-xs"><i class="fa-solid fa-trash-can mr-1"></i>清除對話</button>
+        <button class="clearEventsBtn bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 font-semibold py-2.5 px-2 rounded-lg text-xs"><i class="fa-solid fa-calendar-xmark mr-1"></i>清除已存行程</button>
+      </div>
     <button id="doneMenuBtn" class="w-full py-2.5 bg-[#A09ABC] text-white rounded-lg font-medium text-sm">完成</button>
   </div>
 </div>
@@ -321,6 +331,46 @@ function buildCalendarUrl(routeInfo, detailsText) {
   });
   return 'https://calendar.google.com/calendar/render?' + params.toString();
 }
+
+function eventRange(ev) {
+  const start = Date.parse(ev && (ev.start_time || ev.start));
+  if (isNaN(start)) return null;
+  let end = Date.parse(ev && (ev.end_time || ev.end));
+  if (isNaN(end) || end <= start) end = start + 2 * 60 * 60 * 1000;
+  return { start, end };
+}
+function findConflicts(newEvent, savedEvents) {
+  const r = eventRange(newEvent);
+  if (!r || !Array.isArray(savedEvents)) return [];
+  return savedEvents.filter(ev => {
+    const o = eventRange(ev);
+    if (!o) return false;
+    // 同一筆行程重複詢問不算撞期
+    if (o.start === r.start && (ev.destination || ev.location) === (newEvent.destination || newEvent.location)) return false;
+    return r.start < o.end && o.start < r.end;
+  });
+}
+function formatDateTime(iso) {
+  const d = new Date(iso);
+  if (isNaN(d)) return '';
+  const pad = n => String(n).padStart(2, '0');
+  return d.getFullYear() + '/' + pad(d.getMonth() + 1) + '/' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+}
+function buildGroupCopyText(cleanMarkdown, routeInfo) {
+  const lines = ['【行程方案】'];
+  if (routeInfo) {
+    if (routeInfo.start_time) {
+      lines.push('時間：' + formatDateTime(routeInfo.start_time) +
+        (routeInfo.end_time ? ' ～ ' + formatDateTime(routeInfo.end_time) : ''));
+    }
+    const stops = [routeInfo.origin, ...(routeInfo.waypoints || []), routeInfo.destination].filter(Boolean);
+    if (stops.length) lines.push('地點：' + stops.join(' ➔ '));
+  }
+  const body = String(cleanMarkdown || '')
+    .replace(/\*\*(.+?)\*\*/g, '$1').replace(/^#{1,6}\s*/gm, '').trim();
+  if (body) lines.push('', body);
+  return lines.join('\n');
+}
 // === PURE FUNCTIONS END ===
 
 const $ = id => document.getElementById(id);
@@ -333,8 +383,54 @@ let messageHistory = [];        // 只存乾淨文字，不存 JSON
 let isSending = false;
 let attachedFile = null;
 let attachedText = null;        // .txt 內容（真的讀進來）
+let attachedOcrText = null;     // 圖片 OCR 辨識出的文字
+let attachedOcrState = 'none';  // none | pending | done | failed
+let attachmentSeq = 0;          // 防止舊的 OCR 結果蓋掉新附件
+let chatRecords = [];           // 畫面訊息紀錄（存 localStorage 用）
+const CHAT_STORAGE_KEY = 'sour-chat-v1';
+const EVENTS_STORAGE_KEY = 'sour-events-v1';
 const copyRegistry = new Map(); // 複製按鈕用 id 查文字，不把內容塞進 onclick
 let copySeq = 0;
+
+function saveChat() {
+  try { localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(chatRecords.slice(-100))); } catch (e) {}
+}
+function loadSavedEvents() {
+  try { const v = JSON.parse(localStorage.getItem(EVENTS_STORAGE_KEY) || '[]'); return Array.isArray(v) ? v : []; }
+  catch (e) { return []; }
+}
+function saveEvent(routeInfo) {
+  if (!routeInfo || !routeInfo.start_time) return [];
+  const events = loadSavedEvents();
+  const conflicts = findConflicts(routeInfo, events);
+  const r = eventRange(routeInfo);
+  const dup = events.some(ev => { const o = eventRange(ev); return o && o.start === r.start && ev.destination === routeInfo.destination; });
+  if (!dup) {
+    events.push({
+      title: routeInfo.origin + ' ➔ ' + routeInfo.destination,
+      start_time: new Date(r.start).toISOString(),
+      end_time: new Date(r.end).toISOString(),
+      location: routeInfo.destination,
+      destination: routeInfo.destination
+    });
+    try { localStorage.setItem(EVENTS_STORAGE_KEY, JSON.stringify(events.slice(-200))); } catch (e) {}
+  }
+  return conflicts;
+}
+function clearChat() {
+  if (!confirm('確定要清除全部對話嗎？')) return;
+  chatRecords = []; messageHistory = [];
+  try { localStorage.removeItem(CHAT_STORAGE_KEY); } catch (e) {}
+  document.querySelectorAll('#chatContainer > div:not(#welcomeMessage)').forEach(el => el.remove());
+  updateStatus('對話已清除', 'ready');
+}
+function clearSavedEvents() {
+  const n = loadSavedEvents().length;
+  if (!n) { updateStatus('目前沒有已存行程', 'ready'); return; }
+  if (!confirm('確定要清除 ' + n + ' 筆已存行程嗎？之後就不會做撞期提醒了。')) return;
+  try { localStorage.removeItem(EVENTS_STORAGE_KEY); } catch (e) {}
+  updateStatus('已存行程已清除', 'ready');
+}
 
 function updateStatus(text, type) {
   $('statusText').innerText = text;
@@ -376,10 +472,10 @@ function makeCopyButton(text, label) {
 }
 const LEMON_SVG = '<svg width="24" height="24" viewBox="0 0 100 100" fill="none"><ellipse cx="50" cy="52" rx="42" ry="36" fill="#F4D068"/><path d="M48 16 Q52 4 64 8 Q56 20 48 16 Z" fill="#7CB342"/><circle cx="38" cy="48" r="3.5" fill="#2C2C2C"/><circle cx="62" cy="48" r="3.5" fill="#2C2C2C"/><path d="M 46 54 Q 50 58 54 54" stroke="#2C2C2C" stroke-width="2.5" stroke-linecap="round" fill="none"/></svg>';
 
-function appendUserMessage(text) {
+function appendUserMessage(text, recordIndex) {
   const div = document.createElement('div');
   div.className = 'flex items-start justify-end gap-3 msg-user';
-  div.dataset.historyIndex = messageHistory.length;  // 供「修改」回滾
+  div.dataset.historyIndex = recordIndex !== undefined ? recordIndex : chatRecords.length;  // 供「修改」回滾
   div.innerHTML =
     '<div class="group relative max-w-[85%] md:max-w-[75%] bg-[#A09ABC] text-white p-3.5 rounded-2xl rounded-tr-none shadow-sm">' +
       '<div class="font-bold text-xs text-purple-100 mb-1">您</div>' +
@@ -402,7 +498,9 @@ function editUserMessage(div, text) {
   const idx = parseInt(div.dataset.historyIndex, 10);
   let node = div;
   while (node) { const next = node.nextElementSibling; node.remove(); node = next; }
-  messageHistory = messageHistory.slice(0, idx);
+  chatRecords = chatRecords.slice(0, idx);
+  messageHistory = chatRecords.map(r => ({ role: r.role, content: r.text })).slice(-8);
+  saveChat();
   $('userInput').value = text;
   autoResize();
   $('userInput').focus();
@@ -437,7 +535,7 @@ function showBotError(div, userText) {
   bubble.appendChild(bar);
   scrollToBottom();
 }
-function navCardHtml(routeInfo, cleanMarkdown) {
+function navCardHtml(routeInfo, cleanMarkdown, conflicts) {
   const stops = [routeInfo.origin, ...routeInfo.waypoints, routeInfo.destination];
   const modeIcon = m => m === 'driving' ? 'fa-car' : m === 'walking' ? 'fa-person-walking' : m === 'bicycling' ? 'fa-bicycle' : 'fa-train-subway';
   const waypointsHtml = routeInfo.waypoints.length
@@ -474,7 +572,12 @@ function navCardHtml(routeInfo, cleanMarkdown) {
   const badge = routeInfo.source === 'ai'
     ? '<span class="text-[10px] px-2 py-0.5 rounded-full bg-green-500/15 text-green-600 dark:text-green-400 font-semibold">已辨識地點</span>'
     : '<span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 font-semibold">地點為自動推測，請確認</span>';
-  return '<div class="flex items-center justify-between">' +
+  const conflictHtml = (conflicts && conflicts.length)
+    ? '<div class="p-2.5 rounded-lg bg-red-500/10 border border-red-400/50 text-xs text-red-600 dark:text-red-300 font-semibold">' +
+      '<i class="fa-solid fa-triangle-exclamation mr-1"></i>注意：這個行程跟已存的「' +
+      conflicts.map(c => esc(c.title) + '（' + esc(formatDateTime(c.start_time)) + '）').join('、') +
+      '」時間重疊，可能撞期！</div>' : '';
+  return conflictHtml + '<div class="flex items-center justify-between">' +
       '<span class="text-xs font-bold text-[#4A4458] dark:text-purple-200 flex items-center gap-1.5"><i class="fa-solid fa-compass text-[#F4D068] text-sm"></i> 智慧定位與最順利路徑</span>' + badge + '</div>' +
     '<div class="space-y-1 bg-white/70 dark:bg-black/20 p-2.5 rounded-lg border border-gray-200/60 dark:border-gray-700/50">' +
       '<div class="flex items-center gap-1.5 text-xs text-gray-700 dark:text-gray-300"><i class="fa-regular fa-circle-dot text-green-500 w-4 text-center"></i><span>出發地：<strong>' + esc(routeInfo.origin) + '</strong></span></div>' +
@@ -484,8 +587,7 @@ function navCardHtml(routeInfo, cleanMarkdown) {
     '</div>' + optionsHtml +
     '<div class="flex flex-wrap gap-2 pt-1">' + mainButtons + calButton + '</div>';
 }
-function updateBotMessage(div, rawReply, userQuery) {
-  const { cleanMarkdown, routeInfo } = parseRouteData(rawReply, userQuery);
+function renderBotInto(div, cleanMarkdown, routeInfo, conflicts) {
   const bubble = div.querySelector('.group');
   const content = div.querySelector('.message-content');
   content.className = 'message-content leading-relaxed text-gray-800 dark:text-gray-200';
@@ -493,15 +595,33 @@ function updateBotMessage(div, rawReply, userQuery) {
   if (routeInfo) {
     const card = document.createElement('div');
     card.className = 'mt-3 p-3.5 bg-[#F7F5FA] dark:bg-[#181622] rounded-xl border border-[#A09ABC]/35 space-y-2.5 shadow-inner';
-    card.innerHTML = navCardHtml(routeInfo, cleanMarkdown);
+    card.innerHTML = navCardHtml(routeInfo, cleanMarkdown, conflicts);
     bubble.appendChild(card);
   }
   const bar = document.createElement('div');
   bar.className = 'mt-2 pt-1 border-t border-gray-100 dark:border-gray-700/40 flex items-center justify-end gap-2 text-xs text-gray-400';
+  if (routeInfo) bar.appendChild(makeCopyButton(buildGroupCopyText(cleanMarkdown, routeInfo), '複製給群組'));
   bar.appendChild(makeCopyButton(cleanMarkdown, '複製建議'));
   bubble.appendChild(bar);
   scrollToBottom();
-  return cleanMarkdown;
+}
+function updateBotMessage(div, rawReply, userQuery) {
+  const { cleanMarkdown, routeInfo } = parseRouteData(rawReply, userQuery);
+  const conflicts = routeInfo ? saveEvent(routeInfo) : [];
+  renderBotInto(div, cleanMarkdown, routeInfo, conflicts);
+  return { clean: cleanMarkdown, routeInfo, conflicts };
+}
+function restoreChat() {
+  let saved = [];
+  try { saved = JSON.parse(localStorage.getItem(CHAT_STORAGE_KEY) || '[]'); } catch (e) {}
+  if (!Array.isArray(saved) || !saved.length) return;
+  chatRecords = saved;
+  saved.forEach((rec, i) => {
+    if (rec.role === 'user') appendUserMessage(rec.text, i);
+    else renderBotInto(appendBotThinking(), rec.text, rec.routeInfo || null, rec.conflicts || []);
+  });
+  messageHistory = chatRecords.map(r => ({ role: r.role, content: r.text })).slice(-8);
+  scrollToBottom(true);
 }
 
 function systemInstruction() {
@@ -521,6 +641,7 @@ if (isSending ||!text.trim()) return;
 isSending = true;
 $('sendBtn').disabled = true;
 appendUserMessage(text);
+chatRecords.push({ role: 'user', text }); saveChat();
 messageHistory.push({ role: 'user', content: text});
 if (messageHistory.length > 8) messageHistory = messageHistory.slice(-8);
 const payload = messageHistory.map((m, i) =>
@@ -541,8 +662,9 @@ signal: controller.signal
 if (!res.ok) throw new Error('API error ' + res.status);
 const data = await res.json();
 const reply = data.content || '已收到您的需求。';
-const clean = updateBotMessage(botDiv, reply, text);
-messageHistory.push({ role: 'assistant', content: clean}); // 只存乾淨文字
+const result = updateBotMessage(botDiv, reply, text);
+chatRecords.push({ role: 'assistant', text: result.clean, routeInfo: result.routeInfo, conflicts: result.conflicts }); saveChat();
+messageHistory.push({ role: 'assistant', content: result.clean}); // 只存乾淨文字
 updateStatus('系統就緒', 'ready');
 } catch (err) {
 console.error(err);
@@ -558,9 +680,15 @@ function handleSend(e) {
 if (e) e.preventDefault();
 let text = $('userInput').value.trim();
 if (!text &&!attachedFile) return;
+if (attachedFile && attachedOcrState === 'pending') {
+updateStatus('圖片還在辨識中，等一下再送出喔', 'thinking');
+return;
+}
 if (attachedFile) {
 if (attachedText) text += '\n\n[附件 ' + attachedFile.name + ' 內容]\n' + attachedText.slice(0, 4000);
-else text += '\n[附加檔案: ' + attachedFile.name + '（Sour 目前無法辨識圖片/PDF 內容，請依我的文字說明為準）]';
+else if (attachedOcrState === 'done' && attachedOcrText) text += '\n\n[圖片辨識內容（OCR，可能有誤，請依此判斷）]\n' + attachedOcrText.slice(0, 4000);
+else if (attachedOcrState === 'failed') text += '\n[附加圖片: ' + attachedFile.name + '（圖片辨識失敗，Sour 看不到內容，請依我的文字說明為準）]';
+else text += '\n[附加檔案: ' + attachedFile.name + '（Sour 目前無法辨識 PDF 內容，請依我的文字說明為準）]';
 removeAttachment();
 }
 $('userInput').value = '';
@@ -580,10 +708,14 @@ if (!file) return;
 if (file.size > 5 * 1024 * 1024) { updateStatus('檔案太大，請選 5MB 以下的檔案', 'ready'); return;}
 attachedFile = file;
 attachedText = null;
+attachedOcrText = null;
+attachedOcrState = 'none';
+const mySeq = ++attachmentSeq;
 const isText = file.type === 'text/plain' || file.name.endsWith('.txt');
 const isImage = file.type.startsWith('image/');
-$('attachmentName').innerText = file.name + ' (' + (file.size / 1024).toFixed(1) + ' KB)' +
-(isText? '，內容會一起送出': '，僅預覽，Sour 看不到內容，請補文字說明');
+const baseLabel = file.name + ' (' + (file.size / 1024).toFixed(1) + ' KB)';
+$('attachmentName').innerText = baseLabel +
+(isText? '，內容會一起送出': isImage? '，圖片辨識中…（第一次載入語言包會比較慢）': '，僅預覽，Sour 看不到內容，請補文字說明');
 $('attachmentBar').classList.remove('hidden');
 $('attachmentBar').classList.add('flex');
 if (isImage) {
@@ -592,10 +724,70 @@ $('attachmentThumb').classList.remove('hidden');
 $('attachmentIcon').classList.add('hidden');
 }
 if (isText) file.text().then(t => { attachedText = t;});
+if (isImage) runOcr(file, mySeq, baseLabel);
 updateStatus('已載入附件：' + file.name, 'ready');
 }
+function runOcr(file, seq, baseLabel) {
+if (!window.Tesseract) {
+attachedOcrState = 'failed';
+$('attachmentName').innerText = baseLabel + '，圖片辨識元件載入失敗，請補文字說明';
+return;
+}
+attachedOcrState = 'pending';
+Tesseract.recognize(file, 'chi_tra+eng', {
+logger: m => {
+if (seq !== attachmentSeq) return;
+if (m.status === 'recognizing text') {
+$('attachmentName').innerText = baseLabel + '，圖片辨識中 ' + Math.round((m.progress || 0) * 100) + '%…';
+} else if (m.status) {
+$('attachmentName').innerText = baseLabel + '，準備辨識中…（第一次載入語言包會比較慢）';
+}
+}
+}).then(({ data }) => {
+if (seq !== attachmentSeq) return;
+const text = (data && data.text || '').trim();
+if (text) {
+attachedOcrText = text;
+attachedOcrState = 'done';
+$('attachmentName').innerText = baseLabel + '，辨識完成，內容會一起送出';
+updateStatus('圖片辨識完成，可以送出了', 'ready');
+} else {
+attachedOcrState = 'failed';
+$('attachmentName').innerText = baseLabel + '，辨識不到文字，請補文字說明';
+updateStatus('圖片辨識不到文字，請補文字說明', 'ready');
+}
+}).catch(err => {
+console.error(err);
+if (seq !== attachmentSeq) return;
+attachedOcrState = 'failed';
+$('attachmentName').innerText = baseLabel + '，圖片辨識失敗，請補文字說明';
+updateStatus('圖片辨識失敗，請補文字說明', 'ready');
+});
+}
+function useCurrentLocation() {
+if (!navigator.geolocation) {
+updateStatus('這個瀏覽器不支援定位，請手動輸入出發地', 'ready');
+return;
+}
+updateStatus('定位中…', 'thinking');
+navigator.geolocation.getCurrentPosition(pos => {
+const lat = pos.coords.latitude.toFixed(5);
+const lng = pos.coords.longitude.toFixed(5);
+const prefix = '我從目前位置（' + lat + ', ' + lng + '）出發，';
+const el = $('userInput');
+if (!el.value.includes('目前位置')) el.value = prefix + el.value;
+autoResize();
+el.focus();
+updateStatus('已填入目前位置當出發地，補上目的地就可以送出', 'ready');
+}, err => {
+const msg = err.code === 1? '定位權限被拒，沒關係，手動輸入出發地也可以'
+: err.code === 3? '定位逾時，請再試一次或手動輸入出發地'
+: '定位失敗，請手動輸入出發地';
+updateStatus(msg, 'ready');
+}, { timeout: 10000, maximumAge: 60000 });
+}
 function removeAttachment() {
-attachedFile = null; attachedText = null;
+attachedFile = null; attachedText = null; attachedOcrText = null; attachedOcrState = 'none'; attachmentSeq++;
 $('fileInput').value = '';
 $('attachmentBar').classList.add('hidden');
 $('attachmentBar').classList.remove('flex');
@@ -691,6 +883,7 @@ applyFontSize();
 $('languageSelect').value = currentLanguage;
 $('mobileLanguageSelect').value = currentLanguage;
 renderQuickButtons();
+restoreChat();
 initVoice();
 
 $('chatForm').addEventListener('submit', handleSend);
@@ -699,6 +892,9 @@ $('userInput').addEventListener('keydown', e => {
 if (e.key === 'Enter' &&!e.shiftKey &&!e.isComposing) { e.preventDefault(); handleSend(e);}
 });
 $('micBtn').addEventListener('click', toggleVoiceInput);
+$('geoBtn').addEventListener('click', useCurrentLocation);
+document.querySelectorAll('.clearChatBtn').forEach(b => b.addEventListener('click', clearChat));
+document.querySelectorAll('.clearEventsBtn').forEach(b => b.addEventListener('click', clearSavedEvents));
 $('fileInput').addEventListener('change', handleFileSelect);
 $('removeAttachmentBtn').addEventListener('click', removeAttachment);
 $('themeToggle').addEventListener('click', toggleDarkMode);
